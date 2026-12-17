@@ -5,6 +5,7 @@ vibe coding 期间生成的 HTML 电子书，发布在 GitHub Pages：
 
 | 书名 | 语言 | 大小 |
 |---|---|---|
+| [Prompt Engineering in Practice — 40-Minute Technical Guide](books/prompt-engineering-in-practice.html) | English | 69 KB |
 | [Evals for AI Engineers — 40 分钟双语精读技术指南](books/evals-for-ai-engineers.html) | 中文 / English | 1.8 MB |
 | [Two requests. How many jobs? Fourteen open questions about LLMs](books/llm-open-questions-deep-dive-en.html) | English | 63 KB |
 | [大语言模型的十四个开放问题](books/llm-open-questions-deep-dive.html) | 中文 | 64 KB |
