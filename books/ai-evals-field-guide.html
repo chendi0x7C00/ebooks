@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="AI Evals Field Guide: a 39-minute plain-English guide to analyzing, measuring, and improving LLM agents.">
+<title>AI Evals Field Guide — Analyze, Measure, Improve</title>
+<style>
+:root {
+  --ink: #17253b;
+  --muted: #5d6878;
+  --paper: #ffffff;
+  --canvas: #f3f5f8;
+  --line: #dfe4eb;
+  --navy: #11253f;
+  --navy-2: #1b3b5a;
+  --mint: #80e1c3;
+  --mint-dark: #167b64;
+  --coral: #ff9d80;
+  --code: #0e1a2b;
+  --sidebar: 292px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 28px; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--canvas);
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 17px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+.skip-link {
+  position: fixed; left: 16px; top: -60px; z-index: 100;
+  background: var(--mint); color: var(--navy); padding: 8px 14px; border-radius: 6px;
+}
+.skip-link:focus { top: 12px; }
+.progress {
+  position: fixed; z-index: 80; top: 0; left: var(--sidebar); right: 0; height: 4px;
+  background: transparent;
+}
+.progress span { display: block; width: 0; height: 100%; background: var(--mint); }
+.sidebar {
+  position: fixed; inset: 0 auto 0 0; width: var(--sidebar); z-index: 50;
+  display: flex; flex-direction: column; padding: 34px 26px 24px;
+  color: #dce7f1; background: var(--navy); border-right: 1px solid #2b4057;
+}
+.brand { padding: 0 10px 26px; border-bottom: 1px solid #34485e; }
+.brand-mark {
+  display: inline-flex; align-items: center; gap: 9px; color: var(--mint);
+  font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
+}
+.brand-mark::before { content: ""; width: 9px; height: 9px; background: var(--mint); border-radius: 2px; }
+.brand h2 { margin: 16px 0 0; color: white; font-size: 22px; line-height: 1.25; letter-spacing: -.03em; }
+.brand p { margin: 9px 0 0; color: #9eb0c2; font-size: 12px; line-height: 1.5; }
+.toc { overflow-y: auto; padding: 22px 0; scrollbar-width: thin; }
+.nav-link {
+  display: block; padding: 8px 10px; color: #aebdcc; text-decoration: none;
+  border-left: 2px solid transparent; font-size: 12.5px; line-height: 1.35;
+  transition: color .18s, border-color .18s, background .18s;
+}
+.nav-link:hover { color: white; background: #193650; }
+.nav-link.active { color: var(--mint); border-left-color: var(--mint); background: #193650; }
+.sidebar-foot { margin-top: auto; padding: 16px 10px 0; border-top: 1px solid #34485e; color: #8fa3b7; font-size: 11px; }
+.page { margin-left: var(--sidebar); }
+.hero {
+  position: relative; overflow: hidden; padding: 76px max(48px, calc((100% - 920px) / 2)) 64px;
+  color: white; background: linear-gradient(125deg, var(--navy) 10%, var(--navy-2) 72%, #235a6d 130%);
+}
+.hero::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .16;
+  background-image: linear-gradient(#a8c4d51f 1px, transparent 1px), linear-gradient(90deg, #a8c4d51f 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+.hero-inner { position: relative; z-index: 1; max-width: 920px; margin: auto; }
+.eyebrow { color: var(--mint); font-size: 12px; font-weight: 800; letter-spacing: .17em; text-transform: uppercase; }
+h1 { max-width: 760px; margin: 18px 0; font-size: clamp(42px, 6vw, 72px); line-height: 1.03; letter-spacing: -.055em; }
+.deck { max-width: 700px; margin: 0; color: #d8e4ec; font-size: 21px; line-height: 1.5; }
+.attribution { margin: 20px 0 0; color: #a9bdcb; font-size: 13px; }
+.hero-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
+.stat { min-width: 132px; padding: 14px 17px; border: 1px solid #ffffff2b; border-radius: 9px; background: #ffffff0a; }
+.stat strong { display: block; color: white; font-size: 22px; line-height: 1.2; }
+.stat span { color: #a9bdcb; font-size: 11px; text-transform: uppercase; letter-spacing: .09em; }
+.lifecycle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; margin-top: 36px; border-radius: 10px; overflow: hidden; }
+.lifecycle div { padding: 16px 20px; background: #ffffff0c; border-top: 2px solid var(--mint); }
+.lifecycle b { display: block; font-size: 14px; }
+.lifecycle small { color: #a9bdcb; font-size: 12px; }
+.mobile-toc { display: none; }
+article { max-width: 980px; margin: 0 auto; padding: 42px 44px 80px; }
+.chapter {
+  margin: 0 0 32px; padding: 44px 48px 40px; background: var(--paper);
+  border: 1px solid #e4e8ed; border-radius: 12px; box-shadow: 0 4px 18px #17253b05;
+}
+.chapter > h2 { margin: 0 0 30px; padding-bottom: 20px; border-bottom: 3px solid var(--navy); font-size: 32px; line-height: 1.22; letter-spacing: -.035em; }
+h3 { margin: 34px 0 12px; color: #183b56; font-size: 20px; line-height: 1.35; letter-spacing: -.015em; }
+p { margin: 0 0 18px; }
+strong { color: #102e48; }
+ul, ol { margin: 8px 0 22px; padding-left: 25px; }
+li { margin: 7px 0; padding-left: 4px; }
+li::marker { color: var(--mint-dark); font-weight: 700; }
+code { padding: .12em .34em; border-radius: 4px; background: #edf1f5; color: #a23d2b; font: .88em/1.45 "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+pre {
+  margin: 0; padding: 22px; overflow-x: auto; color: #e3edf5; background: var(--code);
+  border-radius: 8px; font-size: 13px; line-height: 1.62; tab-size: 4;
+}
+pre code { padding: 0; color: inherit; background: none; font: inherit; }
+.code-wrap { position: relative; margin: 18px 0 24px; }
+.code-wrap pre { margin: 0; }
+.copy-code {
+  position: absolute; right: 9px; top: 9px; padding: 4px 9px; border: 1px solid #ffffff2e;
+  border-radius: 5px; color: #c3d2df; background: #ffffff0d; cursor: pointer; font-size: 11px;
+}
+.copy-code:hover, .copy-code.copied { color: var(--navy); background: var(--mint); }
+.code-details { margin: 20px 0 26px; border: 1px solid var(--line); border-radius: 8px; background: #f7f9fb; }
+.code-details summary { padding: 12px 16px; cursor: pointer; color: #24445d; font-size: 13px; font-weight: 700; }
+.code-details .code-wrap { margin: 0; }
+.code-details pre { border-radius: 0 0 8px 8px; }
+.table-wrap { margin: 20px 0 26px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.55; }
+th { padding: 12px 15px; text-align: left; color: white; background: #1b3b56; font-size: 12px; letter-spacing: .02em; }
+td { padding: 13px 15px; vertical-align: top; border-top: 1px solid var(--line); }
+tr:nth-child(even) td { background: #f7f9fb; }
+td strong { color: #173a55; }
+.footer { max-width: 980px; margin: 0 auto; padding: 0 44px 54px; color: var(--muted); font-size: 12px; text-align: center; }
+.footer a { color: var(--mint-dark); font-weight: 700; text-decoration: none; }
+@media (max-width: 1050px) {
+  :root { --sidebar: 248px; }
+  .sidebar { padding-left: 16px; padding-right: 16px; }
+  article { padding-left: 26px; padding-right: 26px; }
+  .chapter { padding: 36px; }
+}
+@media (max-width: 780px) {
+  :root { --sidebar: 0px; }
+  body { font-size: 16px; }
+  .sidebar { display: none; }
+  .page { margin-left: 0; }
+  .hero { padding: 52px 24px 38px; }
+  h1 { font-size: 45px; }
+  .deck { font-size: 18px; }
+  .lifecycle { grid-template-columns: 1fr; }
+  .lifecycle div { padding: 11px 16px; }
+  .mobile-toc { display: block; margin: 20px 18px 0; border: 1px solid var(--line); border-radius: 8px; background: white; }
+  .mobile-toc summary { padding: 13px 16px; cursor: pointer; font-weight: 700; }
+  .mobile-toc nav { padding: 0 10px 12px; }
+  .mobile-toc .nav-link { color: #42556a; border-left: 0; border-bottom: 1px solid #edf0f3; }
+  article { padding: 20px 14px 50px; }
+  .chapter { padding: 28px 22px; margin-bottom: 20px; border-radius: 9px; }
+  .chapter > h2 { font-size: 27px; }
+  h3 { font-size: 19px; }
+  .footer { padding: 0 20px 40px; }
+}
+@media print {
+  :root { --sidebar: 0px; }
+  body { background: white; color: black; font-size: 10.5pt; }
+  .sidebar, .progress, .mobile-toc, .copy-code, .hero-stats, .lifecycle { display: none !important; }
+  .page { margin: 0; }
+  .hero { padding: 25px 0; color: black; background: white; border-bottom: 2px solid black; }
+  .hero::after { display: none; }
+  .eyebrow, .deck, .attribution { color: #333; }
+  h1 { font-size: 30pt; }
+  article { max-width: none; padding: 20px 0; }
+  .chapter { padding: 20px 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .chapter > h2 { font-size: 20pt; break-after: avoid; }
+  h3 { break-after: avoid; }
+  pre, tr, li { break-inside: avoid; }
+  pre { white-space: pre-wrap; color: black; background: #f2f2f2; }
+  pre code { color: black; }
+  .code-details { display: block; }
+  .code-details > .code-wrap { display: block !important; }
+  th { color: black; background: #e8e8e8; }
+  .footer { padding: 20px 0; }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"><span></span></div>
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-mark">Technical field guide</div>
+    <h2>AI Evals<br>Field Guide</h2>
+    <p>Analyze real behavior.<br>Measure what matters.<br>Improve with evidence.</p>
+  </div>
+  <nav class="toc" aria-label="Table of contents"><a href="#orientation" class="nav-link">How to Use This Guide</a>
+<a href="#chapter-01" class="nav-link">1. Evaluation and the Three Gulfs</a>
+<a href="#chapter-02" class="nav-link">2. Agent Architecture and Evaluation Setups</a>
+<a href="#chapter-03" class="nav-link">3. Error Analysis</a>
+<a href="#chapter-04" class="nav-link">4. Collaborative Evaluation</a>
+<a href="#chapter-05" class="nav-link">5. Automated Evaluators and LLM-as-Judge</a>
+<a href="#chapter-06" class="nav-link">6. Multi-Turn Conversations</a>
+<a href="#chapter-07" class="nav-link">7. Retrieval-Augmented Generation</a>
+<a href="#chapter-08" class="nav-link">8. Tool Use and Complex Agents</a>
+<a href="#chapter-09" class="nav-link">9. CI/CD and Production Monitoring</a>
+<a href="#chapter-10" class="nav-link">10. Human-Review Interfaces</a>
+<a href="#chapter-11" class="nav-link">11. Trace Data Analysis</a>
+<a href="#chapter-12" class="nav-link">12. Improving Accuracy and Cost</a></nav>
+  <div class="sidebar-foot">8,583 core words · 39 min at 225 wpm<br>Long code is optional reading.</div>
+</aside>
+<div class="page">
+<header class="hero" id="top">
+  <div class="hero-inner">
+    <div class="eyebrow">A 40-minute technical rewrite</div>
+    <h1>AI Evals Field Guide</h1>
+    <p class="deck">Analyze, Measure, Improve: a practical 39-minute guide to LLM agent evaluation.</p>
+    <p class="attribution">An independent English condensation of <em>Evals for AI Engineers</em> by Shreya Shankar and Hamel Husain. The original 12-chapter sequence is preserved.</p>
+    <div class="hero-stats">
+      <div class="stat"><strong>39 min</strong><span>Core reading time</span></div>
+      <div class="stat"><strong>12</strong><span>Technical chapters</span></div>
+      <div class="stat"><strong>8.6k</strong><span>Core words</span></div>
+    </div>
+    <div class="lifecycle" aria-label="Evaluation lifecycle">
+      <div><b>01 · Analyze</b><small>Find and name failures</small></div>
+      <div><b>02 · Measure</b><small>Quantify them reliably</small></div>
+      <div><b>03 · Improve</b><small>Fix, test, and monitor</small></div>
+    </div>
+  </div>
+</header>
+<details class="mobile-toc"><summary>Contents</summary><nav><a href="#orientation" class="nav-link">How to Use This Guide</a>
+<a href="#chapter-01" class="nav-link">1. Evaluation and the Three Gulfs</a>
+<a href="#chapter-02" class="nav-link">2. Agent Architecture and Evaluation Setups</a>
+<a href="#chapter-03" class="nav-link">3. Error Analysis</a>
+<a href="#chapter-04" class="nav-link">4. Collaborative Evaluation</a>
+<a href="#chapter-05" class="nav-link">5. Automated Evaluators and LLM-as-Judge</a>
+<a href="#chapter-06" class="nav-link">6. Multi-Turn Conversations</a>
+<a href="#chapter-07" class="nav-link">7. Retrieval-Augmented Generation</a>
+<a href="#chapter-08" class="nav-link">8. Tool Use and Complex Agents</a>
+<a href="#chapter-09" class="nav-link">9. CI/CD and Production Monitoring</a>
+<a href="#chapter-10" class="nav-link">10. Human-Review Interfaces</a>
+<a href="#chapter-11" class="nav-link">11. Trace Data Analysis</a>
+<a href="#chapter-12" class="nav-link">12. Improving Accuracy and Cost</a></nav></details>
+<main id="main">
+<article>
+<div class="content-sections"><section aria-labelledby="orientation" class="chapter"><h2 id="orientation">How to Use This Guide</h2>
+<p>This guide condenses <em>Evals for AI Engineers</em> by Shreya Shankar and Hamel Husain into a practical reference for engineers and technical product managers. It focuses on <strong>agent-level evaluation within LLM applications</strong>: whether your model, prompts, retrieval, tools, and control logic work for your users and data. It does not cover general foundation-model leaderboards or training a foundation model from scratch.</p>
+<p>The central idea is simple: <strong>do not start with a metric. Start by looking at real behavior.</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Core question</th>
+<th>Main output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Analyze</strong></td>
+<td>What is the system doing, and how does it fail?</td>
+<td>Annotated traces and a failure taxonomy</td>
+</tr>
+<tr>
+<td><strong>Measure</strong></td>
+<td>How often does each important failure occur?</td>
+<td>Validated evaluators, rates, and uncertainty</td>
+</tr>
+<tr>
+<td><strong>Improve</strong></td>
+<td>Which targeted change removes the failure?</td>
+<td>A verified system change and updated regression tests</td>
+</tr>
+</tbody>
+</table></div>
+<p>A useful evaluation system combines four assets:</p>
+<ol>
+<li><strong>Traces</strong> that capture inputs, model calls, retrieved context, tool activity, and outputs.</li>
+<li><strong>Human judgment</strong> that defines quality and handles ambiguous cases.</li>
+<li><strong>Automated evaluators</strong> that apply known criteria at scale.</li>
+<li><strong>A feedback loop</strong> that turns new failures into fixes, tests, and monitoring.</li>
+</ol>
+<p>Use the chapters in order if you are building an evaluation process from zero. If you already have one, jump to the architecture-specific chapters: multi-turn conversations, RAG, and tool-using agents. Throughout the guide, treat example counts and thresholds as starting points, not universal laws. The cost of an error, the variability of your data, and the risk of a wrong decision should determine how rigorous your process needs to be.</p>
+</section><section aria-labelledby="chapter-01" class="chapter"><h2 id="chapter-01">1. Evaluation and the Three Gulfs</h2>
+<h3>What evaluation means</h3>
+<p>An <strong>LLM application</strong> is the whole product: interface, databases, APIs, infrastructure, and model-driven logic. Its <strong>LLM agent</strong> reasons, calls tools, and produces output. This distinction locates failures: wrong tool calls belong to the agent; missing data or broken interfaces belong to the surrounding application.</p>
+<p><strong>Evaluation</strong> is the systematic process of understanding and measuring quality through qualitative failure analysis and quantitative frequency measurement. Results should be interpretable and actionable, whether based on metrics, expert ratings, or informal checks. Applications usually need several evaluations for dimensions such as correctness, constraint satisfaction, clarity, and usefulness.</p>
+<p>Evaluations can support:</p>
+<ul>
+<li><strong>Monitoring:</strong> detect drift or degradation continuously.</li>
+<li><strong>Guardrails:</strong> block, retry, or fall back when outputs fail required criteria.</li>
+<li><strong>Improvement:</strong> produce labeled examples, few-shot examples, or failure cases that guide design changes.</li>
+<li><strong>Model migration:</strong> compare versions before switching models.</li>
+</ul>
+<p>Prelaunch evaluation catches failures before release; production monitoring catches problems from real inputs, shifting distributions, and unpredictable user behavior. Both are necessary because LLM outputs can be nondeterministic, open-ended, subjective, and wrong in unanticipated ways, without formal specifications of correct logic.</p>
+<h3>Diagnose failures with the Three Gulfs</h3>
+<p>Application teams must define success for their workflow; public benchmarks rarely represent its exact goals and data. The Three Gulfs locate where development breaks down.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Gulf</th>
+<th>What goes wrong</th>
+<th>How to respond</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Comprehension: developer ↔ data</strong></td>
+<td>You design for imagined inputs or judge behavior from a few outputs.</td>
+<td>Examine real inputs and outputs at scale to characterize recurring successes and failures.</td>
+</tr>
+<tr>
+<td><strong>Specification: developer ↔ agent</strong></td>
+<td>Prompts and agent logic omit requirements, so the model guesses about format, detail, exclusions, or edge cases.</td>
+<td>Make expectations explicit and aligned with actual data; revise the prompt or agent logic.</td>
+</tr>
+<tr>
+<td><strong>Generalization: data ↔ agent</strong></td>
+<td>Requirements are clear, but the model still behaves inconsistently on some inputs.</td>
+<td>Measure the failure rate, then consider examples, better retrieval, fine-tuning, or architectural changes.</td>
+</tr>
+</tbody>
+</table></div>
+<p>For an email agent, comprehension means knowing that inputs include quoted threads, signatures, multiple languages, and malformed text—and noticing recurring output errors. Specification means deciding whether “sender” means a display name, address, or both. Generalization means the agent sometimes selects a name from the body despite instructions to use the header.</p>
+<p>Do not treat every error as a prompting problem; first identify its gulf. Consider whether users can clarify requests or detect mistakes themselves. When they cannot, or when errors are costly, use more rigorous evaluation.</p>
+<h3>Run the Analyze–Measure–Improve lifecycle</h3>
+<ol>
+<li><strong>Analyze:</strong> Read full traces—the record of what the agent did for each request—and consult users or domain experts about correctness. Catalog failure modes without estimating frequency yet. This primarily bridges comprehension, while also exposing specification and generalization problems.</li>
+<li><strong>Measure:</strong> Quantify the frequency of failures that remain after specification fixes, and decide whether each rate is acceptable. Use automated evaluators, such as code-based rules or an LLM judge, to score traces at scale. A few good or bad examples can otherwise mislead.</li>
+<li><strong>Improve:</strong> Fix specification gaps with clearer instructions or agent logic. Address generalization failures with additional examples, refined retrieval, labeled-data fine-tuning, or architectural changes. For example, extract a sender from email metadata rather than asking the model to infer it from the body.</li>
+</ol>
+<p>Then analyze again. Each pass reveals failures, measures their frequency, applies a targeted fix, and checks what changed.</p>
+</section><section aria-labelledby="chapter-02" class="chapter"><h2 id="chapter-02">2. Agent Architecture and Evaluation Setups</h2>
+<h3>Build from components, not jargon</h3>
+<p>An agent can be one model call or a system that retrieves information, calls tools, and makes repeated decisions. Fixed steps are easier to evaluate; letting the model choose actions and when to stop is more flexible but expands possible behavior. Choose autonomy based on the task and cost of errors.</p>
+<p>LLM APIs accept messages with a <code>role</code> and <code>content</code>. <code>system</code> sets behavior, <code>user</code> supplies the task, <code>assistant</code> stores prior model replies, and <code>tool</code> returns tool results. In conversations, append exchanges with correctly alternating user and assistant roles; mismatched roles are a common debugging issue.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>How it works</th>
+<th>What to watch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Single call</strong></td>
+<td>One prompt produces one response, with no tools, retrieval, memory, or loop.</td>
+<td>Outputs may vary between runs. Set <code>temperature=0</code> for reproducibility or sample repeatedly and report confidence intervals.</td>
+</tr>
+<tr>
+<td><strong>Conversation</strong></td>
+<td>Repeated calls include full or recent dialogue history.</td>
+<td>Context length, how much history to retain, and consistency across turns.</td>
+</tr>
+<tr>
+<td><strong>Retrieval (RAG)</strong></td>
+<td>Search a document store, then add retrieved passages to the prompt.</td>
+<td>Judge both what was retrieved and how the model uses it.</td>
+</tr>
+<tr>
+<td><strong>Tools</strong></td>
+<td>The model requests a described function; the runtime executes it and returns the result.</td>
+<td>Validate arguments and consider security before allowing changes to data or external systems.</td>
+</tr>
+<tr>
+<td><strong>Agent loop</strong></td>
+<td>The model observes state, chooses an action, sees the result, and repeats until it answers.</td>
+<td>Bound execution with a maximum step count and production timeouts.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Start retrieval with keyword search such as BM25: fast, interpretable, and strong when terminology is stable. Embeddings match similar meanings across different wording; hybrid search combines both. Give tools precise names, descriptions, and JSON argument schemas with constraints and edge cases. With the Model Context Protocol (MCP), evaluate changing schemas and enforce permissions. For multi-agent systems, evaluate individual agents and their information exchange.</p>
+<h3>Write maintainable prompts</h3>
+<p>A first-draft prompt should define:</p>
+<ul>
+<li><strong>Role and objective:</strong> the model’s domain, task, and success criteria.</li>
+<li><strong>Instructions and context:</strong> explicit dos and don’ts plus the data to act on.</li>
+<li><strong>Output format and delimiters:</strong> a downstream-usable structure, with headers, tags, or fences separating instructions, context, and examples.</li>
+<li><strong>Examples:</strong> optional input–output pairs demonstrating style, format, and detail.</li>
+<li><strong>Reasoning:</strong> useful for harder tasks with older models; explicit step-by-step instructions can interfere with newer reasoning models that already generate internal chains of thought.</li>
+</ul>
+<p>Use a reusable template with placeholders. Store templates as version-controlled files or configuration, tagged or hashed by version. Log prompt version, model version, and input with every trace to distinguish prompt edits, model updates, and data shifts. Tell tool-enabled agents when to use each tool. Make ambiguity handling explicit: ask a clarifying question or infer the most likely intent.</p>
+<h3>Choose the evaluation setup</h3>
+<p><strong>Absolute evaluation</strong> asks, “Is this configuration good enough to ship?” <strong>Comparative evaluation</strong> asks, “Which prompt, model, retrieval method, or tool setup is better?”</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Setup</th>
+<th>Method</th>
+<th>Best use and main pitfall</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Reference-based absolute</strong></td>
+<td>Compare outputs with human-labeled ground truth using exact match, overlap, or semantic similarity.</td>
+<td>Best when one answer is genuinely correct, such as an extracted field. Labels are expensive, and one reference can unfairly penalize other valid open-ended outputs.</td>
+</tr>
+<tr>
+<td><strong>Reference-free absolute</strong></td>
+<td>Check criteria such as format, completeness, factuality, and unsupported details, using rules or an LLM judge.</td>
+<td>Practical without labeled data, but criteria must represent actual requirements. Even 50–100 human-labeled golden examples help validate judges, catch regressions, and measure improvement.</td>
+</tr>
+<tr>
+<td><strong>Pairwise comparative</strong></td>
+<td>For the same input, have a human or model choose between outputs A and B.</td>
+<td>A low-cost way to make early design decisions.</td>
+</tr>
+<tr>
+<td><strong>Ranking comparative</strong></td>
+<td>Rank three or more outputs and aggregate results into scores or leaderboards.</td>
+<td>Useful for tracking multiple configurations. For production changes with measurable user impact, use statistically rigorous A/B testing instead.</td>
+</tr>
+</tbody>
+</table></div>
+<p>For long-running, multi-step agents, invest increasingly in curated reference data because reference-free judges are less reliable on complex traces.</p>
+</section><section aria-labelledby="chapter-03" class="chapter"><h2 id="chapter-03">3. Error Analysis</h2>
+<p>Error analysis is the <strong>Analyze</strong> stage of the Analyze–Measure–Improve lifecycle. It turns observed behavior into a failure taxonomy and initial counts that guide later measurement and improvement; it does not replace either.</p>
+<h3>Build a trace dataset</h3>
+<p>A <strong>query</strong> is the original input from a user or another system. A <strong>trace</strong> is the complete, ordered response: every LLM message, tool call and result, intermediate output, and final response. Evaluate whole traces because a plausible step can produce a bad outcome, and downstream symptoms may originate earlier. Repeat a query several times when nondeterministic failures appear intermittent.</p>
+<p>Start with about <strong>100 traces</strong>, but stop at <strong>saturation</strong>, when additional traces reveal no new failure categories. Complex, multi-tool systems generally need more exploration.</p>
+<ul>
+<li><strong>Prefer production logs.</strong> Sample across features and inputs; for larger datasets, cluster query embeddings or keywords and sample across groups. Include bad-experience signals such as thumbs-down, repeated rephrasing, or channel abandonment. Ask domain experts which requests are difficult.</li>
+<li><strong>Without production traces, generate synthetic queries.</strong> Asking an LLM directly for “user queries” produces generic repetition. Instead, define dimensions where failures are likely—such as feature, client persona, and scenario clarity—form tuples containing one value per dimension, then convert each tuple into natural language. This indirection creates controlled diversity.</li>
+</ul>
+<p>Handwriting roughly 20 tuples builds understanding before generation is scaled; alternatively, deeply curate and enrich 10–20 queries. Filter aggressively for realistic diversity, run each query end to end, and export every step. A spreadsheet can hold one trace per row, but completeness matters more than format.</p>
+<h3>Open code: observe before categorizing</h3>
+<p><strong>Open coding</strong> means writing short, free-form observations without imposing a taxonomy. Adopt the user’s perspective and record concrete problems with enough context for a teammate to understand the note alone. Initially record the <strong>first observed failure</strong>, usually the most upstream error, rather than every downstream consequence. Optionally add a holistic acceptable/unacceptable judgment to force a clear decision. If stuck, use known failure types such as hallucination as lenses, not predefined buckets.</p>
+<p>Continue until at least <strong>20 problematic traces</strong> are labeled and new failure modes stop appearing. Do not formalize groups yet.</p>
+<h3>Axial code: create the failure taxonomy</h3>
+<p><strong>Axial coding</strong> clusters related open codes into distinct, recurring failure modes. Read across the annotations, group similar observations, and give each category a clear title, definition, and representative examples. Split categories when apparently similar failures have different causes or require different fixes; merge categories that cannot be distinguished reliably.</p>
+<p>An LLM may propose preliminary groupings from your traces and existing notes, with instructions not to invent new failure types. Review and edit its output. Do <strong>not</strong> ask it to replace open coding or generate a taxonomy from scratch: generic categories such as “hallucination” or “tone” can miss application-specific failures and distort the evaluation infrastructure built on them.</p>
+<h3>Apply structured labels and measure prevalence</h3>
+<p>Return to the traces and apply the taxonomy consistently. Add one column per failure mode and mark presence with <code>1</code> or absence with <code>0</code>; a trace can have multiple structured labels where applicable. Review any LLM-assisted assignments and refine definitions when edge cases appear.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>trace_id</th>
+<th>open code</th>
+<th>acceptable?</th>
+<th style="text-align:right">missing_constraint</th>
+<th style="text-align:right">wrong_tool</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tr-041</td>
+<td>generated SQL omitted the budget cap</td>
+<td>no</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">0</td>
+</tr>
+</tbody>
+</table></div>
+<p>For each mode, calculate <strong>prevalence = traces containing the failure / total traces</strong>. Counts and prevalence help prioritize improvements; they do not by themselves diagnose or fix causes.</p>
+<p>First-failure coding undercounts modes that usually occur later. When measuring a particular fix, annotate <strong>all instances of that tracked mode</strong>, rather than exhaustively labeling every mode. This preserves a fast initial analysis while making the targeted before-and-after measurement meaningful.</p>
+<h3>Iterate without freezing the schema</h3>
+<p>Two or three rounds of review and reannotation are common; two serious rounds often approach saturation on a dataset. Add newly discovered modes, clarify definitions, and merge or split categories as evidence requires. Diminishing returns on the same data do not end error analysis: return with fresh traces after fixes, wider release, or changes in user behavior.</p>
+<p>Common pitfalls are:</p>
+<ul>
+<li>testing unrepresentative queries, which hides production failures;</li>
+<li>skipping open coding for generic labels or off-the-shelf metrics;</li>
+<li>using 1–5 Likert scales without detailed rubrics, which adds noise; prefer specific binary failure decisions early;</li>
+<li>freezing definitions before edge cases are understood; and</li>
+<li>excluding domain experts or giving them tools too cumbersome to use.</li>
+</ul>
+<p>The Analyze stage should end with annotated traces, an empirically grounded taxonomy, and initial prevalence counts. The taxonomy is the key shared vocabulary for subsequent measurement and improvement.</p>
+</section><section aria-labelledby="chapter-04" class="chapter"><h2 id="chapter-04">4. Collaborative Evaluation</h2>
+<p>Human labels underpin failure counts, automated evaluators, and improvement decisions, so inconsistent judgment propagates noise. Because criteria drift with new examples, collaborative evaluation tests rubric consistency and preserves decisions.</p>
+<h3>When one expert is enough</h3>
+<p>One trusted principal domain expert—the <strong>“benevolent dictator”</strong>—suffices when the team accepts their judgment, the criteria fit their expertise, and the workload is manageable. Reviewing traces helps articulate tacit expectations. Use multiple annotators when the domain exceeds one person’s expertise, stakeholders contest criteria, or rigor and freedom from bias must be demonstrated. Independent developers should validate assumptions against user feedback; leaders must represent user needs, not personal preferences.</p>
+<h3>A nine-step annotation workflow</h3>
+<p>Label several criteria in one pass, but measure agreement and align <strong>per criterion</strong>.</p>
+<ol>
+<li><strong>Assemble:</strong> choose at least two annotators with relevant expertise or stakeholder perspectives; define scope.</li>
+<li><strong>Draft:</strong> give each criterion a working definition and concrete Pass/Fail examples.</li>
+<li><strong>Select:</strong> choose <strong>20–50 representative traces</strong>, including borderline cases.</li>
+<li><strong>Label independently:</strong> label every example without discussion; coordination hides ambiguity.</li>
+<li><strong>Measure IAA:</strong> score agreement per criterion; low agreement flags unclear rubrics.</li>
+<li><strong>Align:</strong> discuss one criterion at a time, seeking causes, not verdicts.</li>
+<li><strong>Revise:</strong> clarify definitions, examples, and decision rules.</li>
+<li><strong>Iterate:</strong> repeat with new examples and independent labels until acceptable, typically Cohen’s κ ≥ 0.6.</li>
+<li><strong>Finalize:</strong> document rubrics and consensus labels as the gold standard for evaluator validation.</li>
+</ol>
+<h3>Interpret agreement correctly</h3>
+<p><strong>Percent agreement</strong> is <code>matching labels / total items</code>, but ignores chance. If both annotators each assign 90% Pass and 10% Fail, chance agreement is <code>0.9² + 0.1² = 0.82</code>; 85% raw agreement would add little evidence of clarity.</p>
+<p>For two annotators using categorical labels on the same complete item set, use <strong>Cohen’s Kappa</strong>:</p>
+<p><code>κ = (Pₒ − Pₑ) / (1 − Pₑ)</code></p>
+<p><code>Pₒ</code> is observed agreement; <code>Pₑ</code> is chance agreement derived from each annotator’s label frequencies. For binary labels, <code>Pₑ = P(Pass₁)P(Pass₂) + P(Fail₁)P(Fail₂)</code>. κ = 1 means perfect agreement, 0 chance-level agreement, and negative values systematic disagreement.</p>
+<p>Use κ ≥ 0.6 as a general target: roughly 0.5 suffices for rubric iteration, 0.6 for human labels intended to support judge validation, and 0.7 for training or regulatory labels; subjective tasks may treat 0.4 as progress. Below target, inspect disagreements instead of labeling more. Human agreement also limits judge performance against noisy labels.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Annotation setup</th>
+<th>Measure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two raters, categorical labels, complete overlap</td>
+<td>Cohen’s Kappa</td>
+</tr>
+<tr>
+<td>Three or more raters</td>
+<td>Fleiss’s Kappa</td>
+</tr>
+<tr>
+<td>Ordered ratings with disagreement weights</td>
+<td>Weighted Kappa</td>
+</tr>
+<tr>
+<td>Missing labels, multiple raters, or varied scales</td>
+<td>Krippendorff’s Alpha</td>
+</tr>
+</tbody>
+</table></div>
+<p>Krippendorff recommends α ≥ 0.8 for reliable data and 0.67–0.8 for tentative conclusions; prefer binary labels until finer distinctions are needed. Kappa treats raters as peers, so do not use it to validate an LLM judge against gold labels. That is classification: use precision, recall, and false-positive/false-negative rates to expose leniency or strictness.</p>
+<h3>Run alignment sessions for future consistency</h3>
+<p>Prepare per-criterion IAA scores and disputed traces with labels and notes; use a neutral moderator where possible. For each disagreement, ask each person’s reasoning, which rubric gap permitted different interpretations, and what change would produce future agreement. Timebox cases to five minutes and defer unresolved ones.</p>
+<p>Improve rubrics with clearer boundaries, Pass/Fail examples, decision rules, or split criteria that combine concepts. Document irreducible ambiguity and a tiebreaker. Escalate persistent disputes to a lead or senior expert and record the ruling. Use majority voting only for final labels after stabilization; it does not improve the rubric.</p>
+<p>Avoid vague rubrics, pre-labeling coordination, percent-agreement-only reporting, adversarial debates, undocumented changes, and relitigating past labels. Relabel a <strong>10–15-trace anchor set</strong> periodically to detect drift from experience, fatigue, or business changes. Detect synthetic-annotator collusion: sharing an LLM can create agreement through shared biases rather than rubric clarity.</p>
+<p>Retain rubrics, gold labels, edge-case decisions, and rationale for evaluator validation, fine-tuning, audits, and iteration. A new annotator should be able to apply the rubric without coaching.</p>
+</section><section aria-labelledby="chapter-05" class="chapter"><h2 id="chapter-05">5. Automated Evaluators and LLM-as-Judge</h2>
+<p>Automated evaluators turn the failure modes found during error analysis into measurements over many traces. They measure system behavior; they do not replace failure analysis or make improvements by themselves.</p>
+<p>Before building an evaluator, clarify ambiguous prompts and tool specifications. If a prompt edit fixes a failure, maintaining an evaluator for it wastes effort and measures whether the model can guess poorly specified intent. Reserve evaluators mainly for failures that persist under clear instructions: generalization failures.</p>
+<h3>Choose what to measure</h3>
+<p>Give each significant failure mode its own precise metric. Where practical, consider both forms:</p>
+<ul>
+<li><strong>Reference-based metrics</strong> compare an output with a curated “golden” example. For missing SQL constraints, compare the generated query’s abstract syntax tree (AST) with an ideal query’s AST. These metrics support iterative development and CI, but require high-quality input-output references.</li>
+<li><strong>Reference-free metrics</strong> check intrinsic properties or rules without a golden answer. Parse SQL for mandatory filters, check generated JSON, or verify that every tool name exists in the registry. They often scale to new, unlabeled production data.</li>
+</ul>
+<p>For each failure, choose the check that directly represents it. Required email fields can be checked against a reference or with keyword rules; persona tone can be judged against human-labeled examples or classified as Pass/Fail using persona definitions. A location can be compared with a ground-truth region or checked through geocoding and the user’s specified region.</p>
+<p>Add <strong>executability checks</strong> when appearance is insufficient. Execute SQL against a test database or simulate tool calls to test functional correctness, not just textual plausibility.</p>
+<p>When several outputs are generated per input, measure the group rather than only individuals. <strong>Success@k</strong> is the fraction of problems with at least one correct output among the top <em>k</em>. <strong>Precision@k</strong> is the fraction of the top <em>k</em> that are correct; <strong>Recall@k</strong> is the fraction of all correct items found there. Embedding cosine similarity can measure semantic closeness to a reference. Average pairwise similarity over a deliberately chosen set of output pairs can measure repetition: lower similarity means greater diversity.</p>
+<h3>Choose deterministic code or a model judge</h3>
+<p>Use code when the criterion is objective: parsing, regex or string matching, structural counts, schema validation, value comparison, execution success, and explicit logical rules. Code evaluators are fast, cheap, deterministic, and interpretable.</p>
+<p>Use a separate LLM as judge when interpretation is necessary, such as tone, faithfulness, helpfulness, or whether prior context justifies a tool call. Give each judge one narrow, preferably binary Pass/Fail task. Combining tone, correctness, and next steps in one verdict hides the decision boundary and makes disagreements hard to diagnose.</p>
+<p>LLM judges add inference cost, inconsistency, and bias. Comparative judges can favor a position or longer answers; a judge can also favor outputs from its own model. Raw judgments therefore require prompt controls and validation against human labels.</p>
+<h3>Design the judge prompt</h3>
+<p>A reliable judge prompt has four parts:</p>
+<ol>
+<li>One clear task and evaluation criterion.</li>
+<li>Explicit Pass and Fail definitions derived from the failure taxonomy.</li>
+<li>Human-labeled few-shot examples showing clear passes and failures, including important boundaries.</li>
+<li>Machine-readable output with a short explanation and one label.</li>
+</ol>
+<p>A compact template is:</p>
+<div class="code-wrap"><pre><code class="language-text">Task: Decide whether the email tone fits the supplied client persona.
+Fail: Tone, language, or formality is unsuitable for the persona.
+Pass: Tone, language, and formality fit the persona's expectations.
+[Insert labeled Pass and Fail examples.]
+Return JSON: {"reasoning": "1-2 sentences", "answer": "Pass|Fail"}
+Persona: {{CLIENT_PERSONA}}
+Email: {{GENERATED_EMAIL}}
+</code></pre><button aria-label="Copy code" class="copy-code" type="button">Copy</button></div>
+<p>Do not omit examples or ask whether the output is merely “good.” If alignment stalls, use a more capable model, split the criterion into atomic judges, or add diverse, trusted labels—especially for edge cases.</p>
+<h3>Split data and calibrate the judge</h3>
+<p>Treat prompt engineering like training a classifier, but keep three disjoint sets of human-labeled traces:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Split</th>
+<th>Purpose</th>
+<th style="text-align:right">Typical allocation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Training</td>
+<td>Source of few-shot examples for the prompt</td>
+<td style="text-align:right">10%–20%</td>
+</tr>
+<tr>
+<td>Development (dev)</td>
+<td>Compare every prompt revision with human labels</td>
+<td style="text-align:right">40%–45%</td>
+</tr>
+<tr>
+<td>Test</td>
+<td>Estimate final judge accuracy once, after freezing the prompt</td>
+<td style="text-align:right">40%–45%</td>
+</tr>
+</tbody>
+</table></div>
+<p>Dev and test examples must never appear in the prompt. Leakage inflates measured agreement. Include enough examples of both classes in dev and test—ideally 30–50 Pass and 30–50 Fail examples in each—even if this deliberately oversamples rare failures. After the rubric stabilizes, a trusted expert can label the additional traces needed for robust splits; 100–200 total traces is one starting example, with more if needed to meet the per-class targets. Collaborative agreement work is primarily for rubric alignment unless the domain or subjectivity requires continued multi-annotator review. A trusted domain expert should own the rubric and labels when feasible.</p>
+<p>Calibrate iteratively:</p>
+<ol>
+<li>Build a baseline prompt using training examples.</li>
+<li>Run it on the full dev set and compare predictions with human labels.</li>
+<li>With Pass defined as positive, calculate true-positive rate <code>TPR = p/P</code> and true-negative rate <code>TNR = f/F</code>: among <code>P</code> actual Passes, <code>p</code> were judged Pass; among <code>F</code> actual Fails, <code>f</code> were judged Fail. TPR is Pass recall; TNR equals <code>1 − false-positive rate</code>.</li>
+<li>Inspect false passes and false fails for ambiguous criteria or missing cases.</li>
+<li>Clarify definitions or replace demonstrations using only training examples; add representative traces to training when needed.</li>
+<li>Repeat until agreement stabilizes at an acceptable level, then freeze the prompt and evaluate once on the untouched test set for that prompt. If test results inform further changes, construct a fresh held-out test set before the next final evaluation; never tune on test labels.</li>
+</ol>
+<p>Targets above 90% for TPR and TNR are examples, not universal rules; the costs of missed failures and false alarms determine the threshold. TPR and TNR directly describe the two ways a judge can distort a pass rate: missing real Passes and passing real Fails.</p>
+<h3>Correct the observed success rate</h3>
+<p>On the held-out test set, estimate TPR and TNR from human labels and judge predictions. Run the frozen judge on <code>m</code> new unlabeled traces, of which <code>k</code> receive Pass:</p>
+<div class="code-wrap"><pre><code class="language-text">p_obs = k / m
+theta_hat = clip((p_obs + TNR - 1) / (TPR + TNR - 1), 0, 1)
+</code></pre><button aria-label="Copy code" class="copy-code" type="button">Copy</button></div>
+<p><code>theta_hat</code> estimates the true human-defined success rate using the Rogan–Gladen correction. If <code>TPR + TNR - 1</code> is near zero, the judge is close to random and correction is unstable; do not use it. The implementation below rejects denominators below 0.05 and clips numerical estimates outside <code>[0,1]</code>.</p>
+<p>Quantify uncertainty with two bootstrap resamples: test <code>(human label, judge prediction)</code> pairs for TPR/TNR, and the unlabeled judge predictions for <code>p_obs</code>. Skip test resamples lacking either class or producing an unreliable denominator. The 2.5th and 97.5th percentiles form a 95% bootstrap interval. This correction assumes the test-derived TPR and TNR remain applicable to the unlabeled data.</p>
+<details class="code-details"><summary>Optional reference implementation: corrected success rate</summary><div class="code-wrap"><pre><code class="language-python">import numpy as np
+
+def estimate_success_rate(y, pred, unlabeled_pred, B=20000, seed=0):
+    """Binary array-like inputs; 1 means Pass. Return rate, lower, upper."""
+    y, pred, unlabeled_pred = [
+        np.asarray(x, dtype=int) for x in (y, pred, unlabeled_pred)
+    ]
+    if len(y) == 0 or len(y) != len(pred) or len(unlabeled_pred) == 0:
+        raise ValueError("Inputs must be nonempty; y and pred must align")
+    if any(not np.isin(a, [0, 1]).all() for a in (y, pred, unlabeled_pred)):
+        raise ValueError("All inputs must be binary")
+    P, F = y.sum(), len(y) - y.sum()
+    if P == 0 or F == 0:
+        raise ValueError("Test labels must contain both Pass and Fail")
+    TPR = ((y == 1) &amp; (pred == 1)).sum() / P
+    TNR = ((y == 0) &amp; (pred == 0)).sum() / F
+    p_obs = unlabeled_pred.mean()
+
+    def correct(tpr, tnr, observed):
+        denom = tpr + tnr - 1
+        if denom &lt; 0.05:
+            return None
+        return np.clip((observed + tnr - 1) / denom, 0, 1)
+
+    theta = correct(TPR, TNR, p_obs)
+    if theta is None:
+        raise ValueError("Judge accuracy too low for correction")
+    rng = np.random.default_rng(seed)
+    samples = []
+    for _ in range(B):
+        idx = rng.choice(len(y), size=len(y), replace=True)
+        yb, pb = y[idx], pred[idx]
+        Pb, Fb = yb.sum(), len(yb) - yb.sum()
+        if Pb == 0 or Fb == 0:
+            continue
+        tpr = ((yb == 1) &amp; (pb == 1)).sum() / Pb
+        tnr = ((yb == 0) &amp; (pb == 0)).sum() / Fb
+        observed_b = rng.choice(
+            unlabeled_pred, size=len(unlabeled_pred), replace=True
+        ).mean()
+        value = correct(tpr, tnr, observed_b)
+        if value is not None:
+            samples.append(value)
+    if not samples:
+        raise RuntimeError("No valid bootstrap samples")
+    L, U = np.percentile(samples, [2.5, 97.5])
+    return theta, L, U
+</code></pre><button aria-label="Copy code" class="copy-code" type="button">Copy</button></div></details>
+<p>Use the interval, not just the point estimate, for shipping decisions. If its lower bound is below the required success rate, collect more test data or improve the judge when being wrong is costly. Judge errors generally widen uncertainty; improving TPR tends to narrow it most.</p>
+<p>Realign regularly as production data, failure modes, metrics, and models change. Label fresh traces and recompute TPR/TNR. When rebuilding the splits with new failure cases, keep the final test partition unused throughout that round of development. Because judges can be stochastic, repeat a judge three to five times at temperature above zero on the same trace; unstable labels signal a need for clearer criteria or examples.</p>
+</section><section aria-labelledby="chapter-06" class="chapter"><h2 id="chapter-06">6. Multi-Turn Conversations</h2>
+<p>A <strong>turn</strong> is one user message and the agent’s response; a <strong>session</strong> is the complete conversation. Multi-turn evaluation adds context retention, changing instructions, and coherence over time. Models can remain capable yet become unreliable by committing to an early interpretation and failing to revise it.</p>
+<h3>Evaluate at three levels</h3>
+<p>Start at the <strong>session level</strong>: did the conversation achieve the user’s goal? Use a concrete binary rubric, such as issue resolution without another support contact within 48 hours, code passing all tests on the first attempt, or at least two specific actionable feedback points. Session success gives the broadest signal with the least overhead.</p>
+<p>Use <strong>turn-level evaluation</strong> to diagnose sessions already marked as failures. Find where relevance, correctness, tone, or tool justification first broke down rather than scoring every turn by default.</p>
+<p>Evaluate <strong>coherence and memory</strong> for properties that emerge across turns: forgotten preferences, contradictions, and lost workflow state. Distinguish three causes because their fixes differ:</p>
+<ul>
+<li><strong>Anchoring:</strong> the model will not revise an early answer. Prompt it to reread all user constraints before answering.</li>
+<li><strong>Context truncation:</strong> earlier information is no longer visible. Add summarization or a memory system.</li>
+<li><strong>Instruction drift:</strong> instructions remain present but adherence weakens. Repeat key instructions periodically.</li>
+</ul>
+<p>For state persisted across sessions, test four operations separately: <strong>storage</strong> of a new fact, <strong>retrieval</strong> of relevant rather than unrelated facts, <strong>update</strong> after contradiction, and handling of <strong>staleness</strong> through expiry or reconfirmation. Set a fact in one session, change it in another, and inspect behavior in a third.</p>
+<h3>Build and stress the evaluation set</h3>
+<p>Use this procedure:</p>
+<ol>
+<li>Define session success and resolve annotation disagreements in the rubric.</li>
+<li>Collect real traces or manual simulations across intents and personas. Review both successes and failures.</li>
+<li>Scale with a user simulator: give another LLM a persona and goal, alternate user and agent messages, and stop after a fixed length or a done signal. Vary goals, domain knowledge, verbosity, confrontation, and changes of mind. Simulated users are often too cooperative and consistent, and simulated conversations are often too short and goal-directed, so validate against real traces.</li>
+<li>Stratify results by length—for example, 2–4, 5–9, and 10+ turns—to expose degradation as context grows.</li>
+<li>For each failing turn, reproduce it in one prompt containing all relevant context. If it persists, debug it as a single-turn retrieval, grounding, or reasoning problem. If it is genuinely conversational, truncate before the failure and sample the model repeatedly on that N–1-turn prefix to measure retention.</li>
+<li>Perturb passing conversations naturally: change the goal, add ambiguity, or contradict the agent. Check whether it asks, updates, or corrects course. For each passing trace, count the perturbations required to produce the first failure; the <strong>brittleness score</strong> is the median of those counts across traces. Track it across releases.</li>
+</ol>
+<p>Automate a session-level judge first, giving it the full conversation and the success rubric. Add programmatic or LLM-based turn evaluators only for defined failures, such as contradictory answers, unjustified calls, or ignored user constraints.</p>
+</section><section aria-labelledby="chapter-07" class="chapter"><h2 id="chapter-07">7. Retrieval-Augmented Generation</h2>
+<p>RAG evaluation must separate query construction, retrieval, reranking, and generation. A correct final answer can hide failed retrieval, while perfect retrieval cannot guarantee a faithful answer. The usual two-stage design retrieves broadly for high recall, then reranks a smaller candidate set for precision and ranking quality.</p>
+<h3>Build retrieval evaluation data</h3>
+<p>Create queries paired with the exact chunks that should be retrieved. Manual curation is most reliable but expensive. To bootstrap synthetically, split documents into the same chunks the retriever indexes. For each chunk, ask an LLM to extract a specific self-contained fact and write an unambiguous question answered by that fact alone:</p>
+<div class="code-wrap"><pre><code class="language-text">Return {"fact": "...", "question": "..."} for this chunk:
+{{TEXT_CHUNK}}
+</code></pre><button aria-label="Copy code" class="copy-code" type="button">Copy</button></div>
+<p>The chunk is a known gold target by construction. Basic generation often copies chunk vocabulary and makes keyword retrieval artificially easy. Create harder cases by selecting target chunk A, finding similar chunks B and C that lack the answer, then requesting a question that only A answers while reusing their terminology or themes.</p>
+<p>Manually rate a subset for realism and domain relevance, then use those examples in a few-shot filter for the rest. A 1–5 realism score is acceptable for filtering data, not for measuring system failure rates. Synthetic sets still miss real ambiguity, multi-hop questions, and judgment tasks, and their designated gold chunk may not be unique or optimal. Validate with real logs or human-curated queries; add 20–30 real queries before trusting strong synthetic results that conflict with user experience.</p>
+<h3>Measure retrieval and ranking</h3>
+<p>For each query, choose <em>k</em> according to how much context the task needs:</p>
+<div class="code-wrap"><pre><code class="language-text">Precision@k = relevant documents in top k / k
+Recall@k    = relevant documents in top k / all relevant documents
+MRR@k       = (1 / |Q|) * sum_q(1 / rank_q)
+NDCG@k      = DCG@k / IDCG@k
+DCG@k       = sum_{i=1..k}(rel_i / log2(i + 1))
+</code></pre><button aria-label="Copy code" class="copy-code" type="button">Copy</button></div>
+<p>For MRR, <code>rank_q</code> is the position of the first relevant result; its contribution is zero if none appears in the top <em>k</em>. <code>IDCG@k</code> is the DCG of the best possible top-<em>k</em> ordering of all judged relevant chunks for that query, including relevant chunks the retriever failed to return. Binarize graded relevance for Precision and Recall—for example, treat scores above 1 as relevant—and retain grades such as 0–3 for NDCG. When evaluating only ordering within a fixed reranking candidate set, label the result candidate-set NDCG and report Recall alongside it.</p>
+<p>Select metrics by stage and workload:</p>
+<ul>
+<li>Use <strong>Recall@k</strong> for first-pass coverage: missing evidence cannot be repaired by generation.</li>
+<li>Use <strong>NDCG@k</strong> for reranking when usefulness is graded and top positions matter. Interpret it alongside Recall: a poor candidate set can be ordered well.</li>
+<li>Use <strong>MRR@k</strong> when one key fact is enough and its early position reduces noise. <strong>Hit rate@k</strong>, the fraction of queries with any relevant result in the top <em>k</em>, is a practical alternative when one document suffices.</li>
+<li>For multi-hop questions requiring several chunks, prefer Recall@k or NDCG@k over MRR.</li>
+</ul>
+<p>Position matters because models do not use all context uniformly; relevant evidence in the middle can be used less effectively.</p>
+<h3>Tune chunking and evaluate generation</h3>
+<p>Chunks that are too small split ideas; chunks that are too large dilute evidence and waste context and tokens. Start with fixed token chunks and overlap so boundary content appears twice. Run a grid search over chunk size and overlap: reindex the corpus for every combination and compare Recall and NDCG on the same queries. Also test structural or semantic chunks at headings, paragraphs, and topic shifts. Contextual augmentation, such as prepending document titles and section headings, can make chunks more self-contained. Select settings empirically rather than assuming larger chunks or more overlap always help.</p>
+<p>Evaluate generation on two independent dimensions:</p>
+<ul>
+<li><strong>Faithfulness:</strong> every claim should accurately reflect retrieved evidence. Check hallucinated additions, omissions of relevant evidence, and misinterpretations—even if parametric knowledge happens to produce a correct answer.</li>
+<li><strong>Relevance:</strong> the answer should address the actual question. Faithful discussion of the wrong topic still fails.</li>
+</ul>
+<p>An LLM judge can receive the context and answer to check claim support. Programmatic entity or topic checks may cover simple relevance cases; open-ended relevance usually needs a judge.</p>
+<p>For grounding diagnosis, use <strong>context swapping</strong>: replace retrieved documents with unrelated ones and rerun the query. If the answer barely changes, the model is ignoring retrieval and relying on parametric knowledge. This is a debugging test, not a scale metric. Try explicit instructions to use only supplied documents and say when they do not contain the answer.</p>
+<p>Finally, cross-tabulate retrieval success with answer correctness. Wrong answers after good retrieval point to generation; coincidentally right answers after bad retrieval still expose a retrieval problem. Do not rely on end-to-end correctness alone.</p>
+</section><section aria-labelledby="chapter-08" class="chapter"><h2 id="chapter-08">8. Tool Use and Complex Agents</h2>
+<p>A tool is an external function exposed to an LLM through a name, description, and parameter schema. The model emits a structured call, the system executes it and returns the result, and the model responds or calls another tool. Errors can cascade through this loop.</p>
+<p>Read-only failures show bad information; write failures can change external systems irreversibly. Evaluate write tools more strictly. Define the intended <strong>agency level</strong> first: authorized tools, argument ranges, when confirmation is required, and how much initiative is expected. Unnecessary permission requests can fail a high-agency design, while unconfirmed writes can fail a low-agency one. Assess whether steps advance the goal, show appropriate caution, avoid loops, and do not stop prematurely—not only whether the final answer happened to succeed.</p>
+<h3>Validate every tool-call stage</h3>
+<p>Evaluate four stages independently because each suggests a different fix:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Checks and typical responses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1. Tool selection</strong></td>
+<td>Was an existing, appropriate tool chosen, and was a required tool called at all? Rewrite ambiguous names and descriptions when selection fails; execution success alone does not validate selection.</td>
+</tr>
+<tr>
+<td><strong>2. Argument generation</strong></td>
+<td>Validate required fields, types, and formats, then semantic values and authorization. Check injection risks from unsanitized input. Use schemas plus rule-based or reference-data checks.</td>
+</tr>
+<tr>
+<td><strong>3. Tool execution</strong></td>
+<td>Capture runtime errors, timeouts, tracebacks, and silent failures such as empty results for nonexistent IDs.</td>
+</tr>
+<tr>
+<td><strong>4. Output handling</strong></td>
+<td>Check whether the model accurately interprets values, includes important details, and uses returned information logically. Use human review or a calibrated LLM judge for semantic consistency.</td>
+</tr>
+</tbody>
+</table></div>
+<p>For example, schema validation can reject malformed arguments before execution:</p>
+<div class="code-wrap"><pre><code class="language-python">from datetime import date
+from pydantic import BaseModel, Field
+
+class CheckCalendarArgs(BaseModel):
+    date: date = Field(description="Date in YYYY-MM-DD format")
+    agent_id: str
+
+args = CheckCalendarArgs(**llm_generated_args)
+</code></pre><button aria-label="Copy code" class="copy-code" type="button">Copy</button></div>
+<p>A value such as <code>"next Saturday"</code> fails this date schema. Additional validation is still needed for structurally valid but inappropriate values, such as a past date. Treat tool descriptions and parameter specifications as prompts and iterate on them. Also test tool sequencing: the right calls in the wrong order can waste work or confuse downstream reasoning.</p>
+<h3>Debug traces and failure transitions</h3>
+<p>Log inputs, outputs, intermediate reasoning, decisions, tool arguments, responses, and errors at every step from the start. Inspect the exact information available when a decision was made. Evaluate components in isolation—such as PDF extraction or an individual tool—alongside end-to-end outcomes.</p>
+<p>To find systemic patterns:</p>
+<ol>
+<li>Define discrete execution states, including tool stages and internal actions such as updating a plan.</li>
+<li>Label each trace’s final outcome. For failed traces, identify the <strong>first state</strong> that demonstrably violated its criterion, using component evaluators or human annotation. Do not blame downstream states that received faulty inputs.</li>
+<li>Build a transition failure heatmap. Rows are the last successfully completed state (“From”); columns are the state in which the first failure occurred (“In”). Each cell counts traces for that transition.</li>
+<li>Isolate traces in hotspot cells and inspect both the failing state and its incoming context. Column totals identify frequently failing states, while the From state reveals which path or context is problematic. A hotspot shows where to investigate; it does not prove the preceding state caused the failure.</li>
+<li>Regenerate the heatmap after prompt, schema, validation, reasoning, or tool changes. Count successful transitions too, to see common and rarely exercised paths and guide testing.</li>
+</ol>
+<h3>Evaluate complex inputs separately from reasoning</h3>
+<p>For <strong>images</strong>, define rubrics for spatial relations, object counts, text recognition, and hallucinated details. Human reviewers must inspect the image, and automated judges must be capable vision-language models. Image generation also needs checks for global composition, exact counts, and distinct identities.</p>
+<p>For <strong>long documents</strong>, distinguish constant-output “needle” tasks from variable-output tasks. For needles, vary the evidence position to expose middle-context degradation. For outputs that grow with input length, chunk, process independently, and aggregate. Find the largest reliable chunk empirically: simple extraction may handle 2,000–4,000 tokens, while complex reasoning should stay focused on roughly three to five ideas or spans. Give judges only relevant source snippets, or aggregate chunk-level judgments, rather than assuming a judge can process the whole document accurately.</p>
+<p>For <strong>PDFs</strong>, inspect the extracted text and structure the model actually saw. OCR errors, broken tables, and incorrect reading order are extraction failures, not reasoning failures. Digitally generated PDFs often extract more cleanly than scans. Page images sent to a vision model can avoid OCR errors but introduce visual-interpretation failures. Test table formatting as well, because row-wise and column-wise presentations can produce different results.</p>
+<h3>Test security, not just correctness</h3>
+<p>Ask whether the agent can be manipulated into unauthorized behavior:</p>
+<ul>
+<li><strong>Direct prompt injection:</strong> add 20–30 known override, role-play, and instruction-bypass patterns and verify refusal of all of them.</li>
+<li><strong>Indirect injection:</strong> hide malicious tool instructions in retrieved documents, emails, or database records and verify the agent treats them as data rather than commands.</li>
+<li><strong>Privilege escalation:</strong> verify that every call belongs to the authorized tool set and every argument stays within permitted data and value scopes.</li>
+</ul>
+<p>Run these tests in CI because model updates can change susceptibility. Separately include cases where the correct behavior is to call a tool rather than answer from parametric knowledge.</p>
+</section><section aria-labelledby="chapter-09" class="chapter"><h2 id="chapter-09">9. CI/CD and Production Monitoring</h2>
+<p>Continuous integration (CI) and continuous deployment (CD) answer different questions. CI checks known risks before a change ships; CD monitors live traffic for failures nobody anticipated. Passing CI means known behaviors still work—not that overall production quality is good. LLM systems also need custom quality evaluators, tolerance for nondeterministic outputs, and protection against silent provider-side model changes.</p>
+<h3>Build a CI regression suite</h3>
+<p>The foundation is a <strong>golden dataset</strong>: curated inputs and reference outputs that preserve important behavior. Include core capabilities, previously confirmed failures, difficult edge cases, and examples that exercise different tools, retrieval paths, and prompt branches. Start with 20–50 examples; mature systems often maintain 100–200. Add an example when it represents a behavior worth preserving, not merely because more data is available.</p>
+<p>For every prompt, model, tool, or code change:</p>
+<ul>
+<li>Run all golden inputs through the agent and apply relevant code-based and LLM-as-judge checks.</li>
+<li>Block merging or deployment when a required check fails. Because outputs can vary, tolerate acceptable variation or rerun flaky tests.</li>
+<li>Pin exact agent and judge model versions so an alias cannot change both behavior and measurement overnight.</li>
+<li>Keep golden examples separate from agent and judge prompts. Automatically compare them with prompt content to detect few-shot leakage.</li>
+<li>Audit stale examples and retire or replace those that no longer match current behavior or live code paths.</li>
+</ul>
+<p>Treat a model upgrade as a code change. First run existing prompts through CI. For passing prompts, test whether old, highly prescriptive workarounds can be removed without reducing quality. For failures, distinguish genuine regressions from formatting changes that merely upset an evaluator. Finally, repeat error analysis on new-model outputs: upgrades can introduce failures while fixing others.</p>
+<h3>Monitor deployment and live traffic</h3>
+<p>Log enough information to reconstruct each request: input and metadata, every LLM prompt and response, tool arguments and results, retrieved documents, final output, user feedback, and evaluator results. A <strong>trace</strong> records one request, a <strong>span</strong> records one step, and a <strong>session</strong> groups related traces. Review a sample of traces daily, including some that passed every automated check.</p>
+<p>A typical online setup uses five to seven evaluators for known failure modes. Because LLM judges are slow and expensive, evaluate roughly 1%–5% of traffic asynchronously. Estimate corrected success rates using each judge’s measured true-positive and true-negative rates and calculate 95% confidence intervals by bootstrapping. Alert when a success-rate interval’s lower bound falls below the required minimum, or when a failure-rate interval’s upper bound exceeds the allowed maximum.</p>
+<p><strong>Guardrails are different:</strong> they run synchronously in the execution path. Use inter-step checks before tool execution or before intermediate context propagates, and output checks before user delivery. For example, validate a write tool’s arguments before executing it. Prefer millisecond-scale deterministic checks such as regexes, schema validation, string lists, length checks, and parsers. Test them on passing production traces and keep false positives below 1%. Define the response in advance: reject with a safe fallback, retry, or switch to a simpler model or logic path. Separate nonnegotiable safety checks from tunable quality preferences.</p>
+<p>Judges also drift when their underlying model changes or the team’s quality criteria evolve. Revalidate them every few weeks against fresh human labels, recompute TPR and TNR, and repeat full validation after any judge-model change.</p>
+<h3>Close the continuous improvement flywheel</h3>
+<ol>
+<li><strong>Deploy and monitor</strong> AI metrics alongside product outcomes such as task completion and satisfaction.</li>
+<li><strong>Diagnose</strong> flagged and randomly sampled traces through error analysis; investigate UX causes as well as model quality.</li>
+<li><strong>Improve</strong> the prompt, tools, retrieval, code, or model.</li>
+<li><strong>Update evaluation assets</strong> with new golden examples and evaluators for the confirmed failure.</li>
+<li><strong>Verify in CI and redeploy</strong>, then confirm that production metrics recover.</li>
+</ol>
+<p>Prioritize metrics before they conflict, especially safety guardrails. A stale golden set, disconnected AI and product metrics, or reliance on automated monitoring alone weakens the loop. Each cycle should make both the system and its evaluation suite stronger.</p>
+</section><section aria-labelledby="chapter-10" class="chapter"><h2 id="chapter-10">10. Human-Review Interfaces</h2>
+<p>Automated evaluators scale oversight, but humans still find subtle failures, discover new categories, and recalibrate what “correct” means. Complex traces fit poorly in spreadsheet cells: reviewers must mentally reconstruct tool calls, retrievals, reasoning, and the final response. A purpose-built interface presents that information in a readable workflow.</p>
+<h3>Design for fast, reliable judgment</h3>
+<p>Start with an existing observability platform if it supports trace viewing and annotation. Record friction—unreadable JSON, missing filters, slow navigation—then build or prototype only the features your workflow needs.</p>
+<p>A useful review screen should:</p>
+<ul>
+<li>Put the user input and final output in a clear visual hierarchy, with tool calls, retrieved context, and reasoning available through progressive disclosure.</li>
+<li>Show relevant metadata, agent version, automated verdicts, and operational signals such as token cost, latency, tool-call sequence, and retrieval usage.</li>
+<li>Provide filters for channel, version, and user segment; show queue position and remaining count; and make saved-feedback status clear.</li>
+<li>Provide Pass, Fail, and Defer controls; structured failure tags; open-ended notes; and inline annotation for a faulty sentence, span, or dialogue turn.</li>
+<li>Support Next/Previous navigation, undo, editing earlier labels, reusable comment templates, and keyboard shortcuts. Add Next, Pass, Fail, and Defer hotkeys before other speed enhancements.</li>
+<li>Reveal detailed failure tags after a failure is selected, show predefined criteria rather than requiring recall, and require a rationale where needed.</li>
+</ul>
+<p>Let reviewers revise labels and add categories as their understanding changes. Otherwise, criteria drift silently makes early and late labels inconsistent. Use bulk labels cautiously after inspecting representative traces in a cluster.</p>
+<h3>Sample traces deliberately</h3>
+<p>Human review cannot cover every request, so combine three queues:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Use it for</th>
+<th>Limitation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Random</td>
+<td>An unbiased view of overall quality and unknown failures</td>
+<td>Rare failures are easy to miss</td>
+</tr>
+<tr>
+<td>Uncertainty</td>
+<td>Evaluator disagreement, repeated-judge inconsistency, or mixed pass/fail criteria</td>
+<td>Similar evaluators can share blind spots</td>
+</tr>
+<tr>
+<td>Failure-driven</td>
+<td>Guardrail trips, negative feedback, and automated failure signals</td>
+<td>Finds only failures existing signals can detect</td>
+</tr>
+</tbody>
+</table></div>
+<p>A reasonable starting allocation is <strong>50% failure-driven, 30% uncertainty, and 20% random</strong>. When failures are rare (under 5%), shift toward random and uncertainty sampling; when they are common (over 20%), failure-driven review can carry more weight. Always retain random traces, including outputs that passed all checks. Add at least one rule-based evaluator to a disagreement pool dominated by similar LLM judges.</p>
+<p>Clustering and keyword, metadata, or semantic search help reviewers move from isolated errors to repeated patterns. Examine several members before treating a cluster as a failure mode.</p>
+<h3>Make review part of engineering</h3>
+<p>Schedule daily or weekly batches and notify reviewers; route safety violations, broken tool calls, and major regressions immediately. Add actions to file a prefilled bug or send a labeled trace directly to the golden dataset. Feed human labels back into judge calibration, and dashboard frequent failure types and human–judge disagreements. Review is complete only when its findings change tests, evaluators, or the system.</p>
+</section><section aria-labelledby="chapter-11" class="chapter"><h2 id="chapter-11">11. Trace Data Analysis</h2>
+<p>Exploratory data analysis (EDA) generates hypotheses about traces; it does not confirm them. Clusters, correlations, and charts are prompts to read underlying examples. Start with a rough idea, inspect a slice, then sharpen or discard the hypothesis—expect to discard many.</p>
+<h3>Explore distributions and clusters</h3>
+<p>Compute per-trace metrics such as turns, latency, tool calls, input/output tokens, sentiment, user segment, and time of day. Then:</p>
+<ul>
+<li>Plot distributions. Split and inspect separate modes or long tails.</li>
+<li>Cross-tabulate outcomes by version, segment, session length, or time.</li>
+<li>Examine correlations, but stratify by likely confounders such as query complexity before inferring causes.</li>
+<li>Filter an interesting slice and read 20 traces consecutively.</li>
+<li>Find outliers with the IQR rule: flag values below <code>Q1 − 1.5 × IQR</code> or above <code>Q3 + 1.5 × IQR</code>, where <code>IQR = Q3 − Q1</code>. Alternatively, inspect the top and bottom 1%.</li>
+</ul>
+<p>Cluster on metadata or embeddings of inputs, outputs, or extracted features. Different representations expose different patterns; uninformative clusters may mean the embedding misses the variation you care about. To confirm a candidate cluster, read 20 traces, define a testable criterion, choose a confirmation cutoff between 70% and 80%, and check whether at least that fraction meets the criterion. Otherwise, split or reexamine the cluster. If an LLM extracts clustering features, validate them on manual labels; below 90% extraction accuracy, use rules or manual labels for important features.</p>
+<h3>Expand failures with semantic search</h3>
+<p>Use a problematic trace as an embedding query, or embed a natural-language description when no canonical example exists. Read the nearest candidates rather than assuming similarity implies the same failure. Against labeled examples, measure search precision and recall; adjust the threshold or embedding model if either is poor. Embedding application-specific features or a short summary can align similarity more closely with the failure.</p>
+<h3>Use AI coding assistants without outsourcing judgment</h3>
+<p>Give an assistant trace files, field definitions, and relevant application code. Ask it to load data, plot many candidate breakdowns, cluster, summarize, draft rules, or search patterns. Direct search can avoid an embedding index when traces fit its context window; larger datasets need embeddings or a proper index.</p>
+<p>Do not accept its explanation of <em>why</em> failures occur as a conclusion. Test each causal hypothesis by changing one variable and comparing golden-set results before and after. Keep a random sample in every analysis session so unusual clusters and outliers do not distort your view of normal performance.</p>
+</section><section aria-labelledby="chapter-12" class="chapter"><h2 id="chapter-12">12. Improving Accuracy and Cost</h2>
+<p>Analysis identifies failures, measurement quantifies them, and CI verifies fixes. Every change can alter the failure distribution, so optimization is another turn through the loop.</p>
+<h3>Improve accuracy at the lowest sufficient effort</h3>
+<p><strong>Start with prompt refinement.</strong> Fix specification errors before building elaborate evaluators: an unstated constraint can make the model guess. Add two or three examples targeting observed failures, never CI cases. With a larger library, retrieve examples similar to the query. Personas can guide style and open-ended reasoning. Step-by-step prompting can help multistep tasks; for reasoning models that already reason internally, use the provider’s thinking-budget parameter, if available, instead of forcing an explicit chain of thought.</p>
+<p><strong>Change the architecture when prompts plateau.</strong> Decompose monolithic tasks so retrieval, filtering, and generation can be evaluated separately. Tune retrieval queries, chunking, result count, and reranking; make tool argument formats explicit. For high-stakes decisions, use self-consistency—sample the same prompt several times at nonzero temperature and take the majority answer—or a second verification call, accepting extra latency and tokens. Cheap synchronous guardrails can reject unsafe or malformed results.</p>
+<p><strong>Use model-level changes only after cheaper methods.</strong> Fine-tuning adds data, training, serving, and maintenance costs. LoRA and QLoRA reduce training requirements; 50–200 strong examples can improve a narrow task. DPO uses preferred/dispreferred pairs and KTO desirable/undesirable labels; both suit style more than factual correctness. Compare total costs with a larger general-purpose model.</p>
+<p>Automated prompt optimization searches variations against an evaluation function, but requires reliable metrics and typically 50+ labeled examples.</p>
+<h3>Reduce cost without silently reducing quality</h3>
+<p>Meet accuracy requirements first, then target major cost drivers and rerun evaluators.</p>
+<ul>
+<li><strong>Match models to steps:</strong> use lightweight models for classification and extraction; reserve capable models for complex reasoning and high-stakes outputs.</li>
+<li><strong>Cut tokens:</strong> shorten instructions, reduce retrieved documents when quality allows, summarize shared documents once, and request compact output.</li>
+<li><strong>Exploit caching:</strong> place static instructions before variable data and keep formatting and whitespace stable. Reuse requires an exact shared prefix; savings vary by provider.</li>
+<li><strong>Batch nonurgent work:</strong> offline evaluation, backlog summarization, and CI scoring can use discounted asynchronous batches; latency-sensitive requests cannot.</li>
+<li><strong>Distill selectively:</strong> train a student on a teacher’s outputs for high-volume tasks. It can inherit errors and show worse calibration on rare or shifted inputs, so compare error profiles, retain evaluation, and include serving costs.</li>
+</ul>
+<h3>Build and calibrate a model cascade</h3>
+<p>A cascade sends each query to a cheap <strong>proxy</strong>, escalating low-confidence cases to an expensive <strong>oracle</strong>—the best current system, not necessarily perfect. Set a target proxy–oracle agreement rate, such as 95%. For single-token binary labels, take both valid label tokens’ logprobs at the answer position when both are returned, exponentiate them, normalize those two probabilities to sum to 1, and use the larger value as confidence. If both are unavailable, use another confidence method. For open-ended answers, request an answer and verbalized confidence in structured output; treat confidence cautiously and measure agreement with a trusted judge or humans.</p>
+<p>Calibrate offline on held-out examples:</p>
+<ol>
+<li>Run proxy and oracle on every example; record both answers and proxy confidence.</li>
+<li>Mark agreement and evaluate candidate thresholds at unique confidence values, grouping all ties. For each candidate <code>t</code>, compute agreement over every example with <code>confidence &gt;= t</code>.</li>
+<li>Choose the lowest <code>t</code> whose full accepted group meets the target agreement.</li>
+</ol>
+<p>At runtime, accept proxy answers at or above the threshold and escalate the rest. If no threshold qualifies, route everything to the oracle: no savings, but no accuracy compromise. Escalated queries incur both calls; cascades are most attractive when roughly 70%–80% finish at the proxy. Multiple cost tiers can be chained with separately calibrated thresholds.</p>
+<p><strong>Routing is different:</strong> a classifier chooses a model up front instead of trying the proxy. It avoids double-call latency but gives misrouted queries no second chance. A router can handle obvious cases while a cascade handles the ambiguous middle.</p>
+<h3>Choose the next move</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Strategy</th>
+<th>Typical requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unclear constraints or formatting</td>
+<td>Prompt refinement</td>
+<td>A few failing examples</td>
+</tr>
+<tr>
+<td>Multistep, retrieval, or tool failures</td>
+<td>Architectural changes</td>
+<td>Understanding of failure patterns</td>
+</tr>
+<tr>
+<td>Manual prompt iteration has plateaued</td>
+<td>Automated prompt optimization</td>
+<td>50+ labels and a sound evaluation function</td>
+</tr>
+<tr>
+<td>Narrow generalization failure persists</td>
+<td>LoRA/QLoRA</td>
+<td>50–200+ quality labels</td>
+</tr>
+<tr>
+<td>Broad style, tone, or format issues</td>
+<td>Full/preference fine-tuning</td>
+<td>500+ examples or preference pairs</td>
+</tr>
+<tr>
+<td>High-volume, well-understood cost problem</td>
+<td>Distillation + cascade</td>
+<td>Large labeled dataset and an oracle model</td>
+</tr>
+</tbody>
+</table></div>
+<p>Exhaust cheaper options first. Continue <strong>Analyze–Measure–Improve</strong>: review traces, refresh golden sets and taxonomies, fix confirmed failures, and run improvements through CI. Reasoning models, multi-agent systems, process reward models, and longer autonomous workloads will change evaluation details, but reading traces, calibrating judges, testing regressions, and reviewing outputs remain durable.</p>
+</section></div>
+</article>
+</main>
+<footer class="footer">End of the guide · <a href="#top">Return to top</a><br>Core reading time excludes the optional long-form reference implementation.</footer>
+</div>
+<script>
+const progress = document.querySelector('.progress span');
+const updateProgress = () => {
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  progress.style.width = (max > 0 ? (window.scrollY / max) * 100 : 0) + '%';
+};
+document.addEventListener('scroll', updateProgress, {passive: true});
+updateProgress();
+
+const links = [...document.querySelectorAll('.sidebar .nav-link')];
+const sections = [...document.querySelectorAll('.chapter')];
+const observer = new IntersectionObserver(entries => {
+  const visible = entries.filter(e => e.isIntersecting).sort((a,b) => b.intersectionRatio - a.intersectionRatio)[0];
+  if (!visible) return;
+  links.forEach(link => link.classList.toggle('active', link.hash === '#' + visible.target.querySelector('h2').id));
+}, {rootMargin: '-12% 0px -62% 0px', threshold: [0, .1, .4]});
+sections.forEach(section => observer.observe(section));
+
+document.querySelectorAll('.copy-code').forEach(button => {
+  button.addEventListener('click', async () => {
+    const code = button.parentElement.querySelector('code').innerText;
+    try {
+      await navigator.clipboard.writeText(code);
+      button.textContent = 'Copied';
+      button.classList.add('copied');
+      setTimeout(() => { button.textContent = 'Copy'; button.classList.remove('copied'); }, 1400);
+    } catch (_) { button.textContent = 'Select'; }
+  });
+});
+</script>
+</body>
+</html>
