@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A condensed, first-principles edition of the ideas in Agent Memory: capture, episodes, learnings, recall, and review, built around the renewal-analysis project.">
+<title>Agent Memory, Condensed</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f6f3ec;
+  --paper-2: #ece7db;
+  --ink: #1b242c;
+  --muted: #5c6770;
+  --line: #d4ccbc;
+  --navy: #143044;
+  --cyan: #17677a;
+  --cyan-soft: #dcecef;
+  --coral: #a83d2b;
+  --coral-soft: #f6dfd9;
+  --gold: #8a6230;
+  --code: #12202a;
+  --code-ink: #e2eef2;
+  --card: #fffdf8;
+  --shadow: 0 16px 40px rgba(25, 34, 42, .08);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #101820;
+  --paper-2: #17232c;
+  --ink: #e9ece8;
+  --muted: #aab6bc;
+  --line: #34424b;
+  --navy: #d5e4ea;
+  --cyan: #63bbca;
+  --cyan-soft: #193740;
+  --coral: #ef7c65;
+  --coral-soft: #41241f;
+  --gold: #e0b56a;
+  --code: #081117;
+  --code-ink: #e0eef2;
+  --card: #16222b;
+  --shadow: 0 16px 40px rgba(0,0,0,.28);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 17px/1.68 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+a { color: var(--cyan); }
+.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+nav.toc {
+  position: sticky; top: 0; height: 100vh; overflow: auto;
+  padding: 28px 18px 40px;
+  background: var(--paper-2);
+  border-right: 1px solid var(--line);
+}
+nav.toc .brand { font-weight: 700; letter-spacing: .02em; color: var(--navy); margin-bottom: 6px; }
+nav.toc .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+nav.toc a { display: block; color: var(--ink); text-decoration: none; font-size: 14px; padding: 4px 0; }
+nav.toc a:hover { color: var(--cyan); }
+nav.toc .ch { margin-top: 10px; font-weight: 650; }
+main { padding: 36px 48px 80px; max-width: 860px; }
+.kicker { color: var(--coral); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; }
+h1 { font-size: 42px; line-height: 1.12; margin: 8px 0 12px; color: var(--navy); letter-spacing: -.02em; }
+h2 { font-size: 30px; line-height: 1.2; margin: 56px 0 12px; color: var(--navy); }
+h3 { font-size: 21px; margin: 32px 0 8px; }
+p { margin: 0 0 14px; }
+.lede { font-size: 19px; color: var(--muted); }
+.note, .case, .warn {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin: 18px 0;
+  box-shadow: var(--shadow);
+}
+.case { border-left: 4px solid var(--cyan); }
+.warn { border-left: 4px solid var(--coral); }
+.note strong, .case strong, .warn strong { color: var(--navy); }
+figure { margin: 22px 0 26px; }
+figure svg { width: 100%; height: auto; display: block; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
+pre {
+  background: var(--code);
+  color: var(--code-ink);
+  padding: 14px 16px;
+  border-radius: 12px;
+  overflow: auto;
+  font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
+p code, li code, td code { background: var(--paper-2); padding: 1px 5px; border-radius: 5px; }
+table { width: 100%; border-collapse: collapse; margin: 16px 0 22px; font-size: 15px; }
+th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 8px; vertical-align: top; }
+th { color: var(--muted); font-weight: 650; }
+ul, ol { margin: 0 0 14px; padding-left: 22px; }
+li { margin: 4px 0; }
+.toolbar { display: flex; gap: 8px; margin: 8px 0 16px; }
+button {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.quiz button { margin: 4px 6px 4px 0; }
+.quiz .ok { outline: 2px solid var(--cyan); }
+.small { color: var(--muted); font-size: 14px; }
+footer { margin-top: 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); padding-top: 16px; }
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; }
+  nav.toc { position: relative; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  main { padding: 24px 18px 60px; }
+  h1 { font-size: 34px; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <div class="brand">Agent Memory</div>
+  <div class="sub">Condensed edition</div>
+  <div class="toolbar"><button type="button" id="theme">Theme</button></div>
+  <a href="#preface">Preface</a>
+  <a class="ch" href="#ch1">1. Unified memory</a>
+  <a class="ch" href="#ch2">2. Plugins, hooks, skills</a>
+  <a class="ch" href="#ch3">3. Episodic memory</a>
+  <a class="ch" href="#ch4">4. Reusable learning</a>
+  <a class="ch" href="#ch5">5. Reliable learning</a>
+  <a class="ch" href="#ch6">6. Recall and adaptation</a>
+  <a class="ch" href="#ch7">7. Guidelines and tasks</a>
+  <a class="ch" href="#ch8">8. Agentic workflows</a>
+  <a class="ch" href="#ch9">9. Evaluation</a>
+  <a class="ch" href="#appa">Appendix. Neo4j</a>
+  <a href="#sources">Sources</a>
+</nav>
+<main>
+<p class="kicker">Condensed edition · English</p>
+<h1>Agent Memory, Condensed</h1>
+<p class="lede">How an agent keeps what a session learned, and how a later session, another tool, or a teammate can use it without swallowing every transcript.</p>
+
+<section id="preface">
+<h2>Preface</h2>
+<p>This is an original condensed treatment of the subject of Tomaž Bratanič’s <em>Agent Memory</em> (Manning, MEAP from December 2026). It follows the public introduction and table of contents, and it studies the MIT-licensed companion repository <a href="https://github.com/tomasonjo/unified-agent-memory">tomasonjo/unified-agent-memory</a> at commit <code>e272d87</code>. It is not a reprint, and it does not reproduce the book’s prose. Chapters 1–3 have public section lists. Chapters 4–9 are listed by title only, so those chapters here are reconstructed from those titles, the publisher’s description, and the companion code. They are a study guide to those topics, not a reconstruction of unpublished pages.</p>
+<p>Three rules shape the edition. Explain each mechanism from the constraint that forces it. Pair the idea with a small piece of code. Carry one real project through every chapter: the <strong>renewal-analysis</strong> project in the companion repository, an invented B2B software company whose analysts investigate renewals and whose account executive Ethan Brooks needs a weekly renewal brief.</p>
+<p>The examples in this edition follow one investigation. Maria asks why the “Customer renewals” dashboard dropped after 3 March 2026. Rates, companies, and pipeline change 2.4.0 come from the companion sample data. Session ids such as <code>maria-drop-01</code>, and display ids used only to make a record readable, are examples. Where a display id is the repository’s own example, the text says so. Each chapter shows the records that its mechanism writes, stores, reads, or updates, so the same investigation can be pictured as it moves through the system.</p>
+<div class="case"><strong>The running project.</strong> Revenue analytics owns a dashboard called “Customer renewals.” Maria, Alex, and Sam are analysts on Daniel Hughes’s team. The sales graph stops on 21 August 2026. Ethan Brooks prepares a weekly brief of customers whose terms end soon. The memory problem is ordinary: a correction made on Tuesday is gone on Wednesday, and a lesson learned in Claude Code is invisible in Codex or Cursor if it lives inside one harness.</div>
+</section>
+
+
+<section id="ch1">
+<h2>1. An agentic world needs unified memory</h2>
+<h3>Start from the failure</h3>
+<p>A language model does not remember a conversation after the context window is gone. The harness around the model can paste earlier messages back in, write a file, or call a tool, but none of that is automatic across sessions. If the useful residue of yesterday’s work stays inside yesterday’s transcript, the next session repeats the search, and a colleague starts from zero.</p>
+<p>Agent memory, in this design, is not “save the chat.” It is reusable context mined from agent sessions, stored outside any one harness, and returned when later work needs it.</p>
+
+<h3>What a harness is</h3>
+<p>An agent harness is the execution environment around a model: instructions, tools, an interface, and the loop that turns a model reply into an action. Claude Code, Codex, and Cursor are harnesses. They differ in event names and plugin formats. A memory that lives in one harness’s local files does not travel. A memory that lives in a shared store can.</p>
+
+<p>Five pieces sit around that harness. Hooks run beside the conversation when a lifecycle event fires, and they do not wait for the model to ask. Two background workers interpret a finished turn. Neo4j holds the memory graph and, in this project, a separate set of sales labels. The memory MCP server is how the agent pulls more than the hooks pushed. The <code>renewal-analysis</code> plugin adds the project’s task and the read-only sales tools.</p>
+<figure>
+<svg viewBox="0 0 780 430" role="img" aria-label="Architecture of the unified memory system">
+  <rect x="20" y="24" width="220" height="150" rx="12" fill="#143044"/>
+  <text x="130" y="52" text-anchor="middle" font-size="15" fill="#ffffff">Harness</text>
+  <text x="130" y="78" text-anchor="middle" font-size="12" fill="#dcecef">Claude Code session</text>
+  <text x="130" y="100" text-anchor="middle" font-size="12" fill="#dcecef">model, tools, transcript</text>
+  <text x="130" y="122" text-anchor="middle" font-size="12" fill="#dcecef">fires lifecycle events</text>
+  <text x="130" y="144" text-anchor="middle" font-size="12" fill="#dcecef">shows injected context</text>
+
+  <rect x="280" y="24" width="230" height="150" rx="12" fill="#dcecef" stroke="#17677a"/>
+  <text x="395" y="50" text-anchor="middle" font-size="15" fill="#143044">Hooks, on the event</text>
+  <text x="395" y="76" text-anchor="middle" font-size="12" fill="#143044">log_event.py · capture</text>
+  <text x="395" y="96" text-anchor="middle" font-size="12" fill="#143044">inject_system_prompt.py</text>
+  <text x="395" y="116" text-anchor="middle" font-size="12" fill="#143044">recall.py · push memory</text>
+  <text x="395" y="136" text-anchor="middle" font-size="12" fill="#143044">start workers, then return</text>
+
+  <rect x="550" y="24" width="210" height="150" rx="12" fill="#f6dfd9" stroke="#a83d2b"/>
+  <text x="655" y="52" text-anchor="middle" font-size="15" fill="#143044">Background workers</text>
+  <text x="655" y="80" text-anchor="middle" font-size="12" fill="#143044">extract_memory.py</text>
+  <text x="655" y="100" text-anchor="middle" font-size="12" fill="#143044">episodes + summary</text>
+  <text x="655" y="122" text-anchor="middle" font-size="12" fill="#143044">extract_learnings.py</text>
+  <text x="655" y="142" text-anchor="middle" font-size="12" fill="#143044">learnings, then the gate</text>
+
+  <rect x="160" y="230" width="460" height="170" rx="12" fill="#fffdf8" stroke="#8a6230"/>
+  <text x="390" y="256" text-anchor="middle" font-size="15" fill="#143044">Neo4j</text>
+  <text x="390" y="282" text-anchor="middle" font-size="12" fill="#143044">Memory: Session, SessionEvent, Observation,</text>
+  <text x="390" y="302" text-anchor="middle" font-size="12" fill="#143044">SessionSummary, Learning, Task, Feedback, User, Project</text>
+  <text x="390" y="328" text-anchor="middle" font-size="12" fill="#143044">Sales, separate labels: Customer, Subscription,</text>
+  <text x="390" y="348" text-anchor="middle" font-size="12" fill="#143044">Payment, ContractEvent, PipelineChange, Dashboard</text>
+  <text x="390" y="376" text-anchor="middle" font-size="12" fill="#5c6770">writes from hooks and workers; sales stays read-only to the agent</text>
+
+  <rect x="20" y="250" width="120" height="120" rx="12" fill="#ece7db" stroke="#8a6230"/>
+  <text x="80" y="292" text-anchor="middle" font-size="13" fill="#143044">memory MCP</text>
+  <text x="80" y="314" text-anchor="middle" font-size="12" fill="#143044">search / expand</text>
+  <text x="80" y="334" text-anchor="middle" font-size="12" fill="#143044">revise_learning</text>
+
+  <path d="M240 80 H280" stroke="#17677a" stroke-width="2"/>
+  <path d="M510 70 H550" stroke="#a83d2b" stroke-width="2"/>
+  <path d="M395 174 V230" stroke="#17677a" stroke-width="2"/>
+  <path d="M655 174 V200 H560 V230" stroke="#a83d2b" stroke-width="2" fill="none"/>
+  <path d="M140 310 H160" stroke="#8a6230" stroke-width="2"/>
+  <path d="M80 250 V190 H130" stroke="#8a6230" stroke-width="2" fill="none"/>
+  <text x="86" y="184" font-size="11" fill="#5c6770">agent calls</text>
+</svg>
+<figcaption>Figure 1. The harness fires events. Hooks capture and inject. Workers interpret. The graph stores. The MCP server is the pull path.</figcaption>
+</figure>
+
+
+<h3>What counts as memory</h3>
+<p>Not every recorded token deserves to come back. The design separates layers:</p>
+<table>
+<thead><tr><th>Layer</th><th>What it holds</th><th>Who writes it</th></tr></thead>
+<tbody>
+<tr><td>Session events</td><td>What happened, in order</td><td>Capture hooks, with no model call</td></tr>
+<tr><td>Episodes</td><td>Observations, plus a rolling summary of where the work stands</td><td>A background job, once per finished turn</td></tr>
+<tr><td>Learnings</td><td>Short statements that should change later work</td><td>A second background job, then a gate</td></tr>
+<tr><td>Tasks</td><td>The current instructions for work the project repeats</td><td>A person publishes a version</td></tr>
+</tbody>
+</table>
+<p>The raw record is evidence. An episode is an interpretation of what happened. A learning is a claim about how later work should be done. A task is a procedure a maintainer stands behind.</p>
+
+<p>Those layers are also how the graph is organized. A later reader joins them by project, session, and evidence, not by rereading a transcript.</p>
+<table>
+<thead><tr><th>Node</th><th>Organized by</th><th>What one node holds</th></tr></thead>
+<tbody>
+<tr><td><code>SessionEvent</code></td><td>A chain per session; subagents on a branch</td><td>Event name, prompt or tool input, user, time</td></tr>
+<tr><td><code>Observation</code></td><td>A project timeline, <code>NEXT</code> from older to newer</td><td>Type, title, narrative, source window</td></tr>
+<tr><td><code>SessionSummary</code></td><td>One current handoff per session, versioned</td><td>Headline, request, progress, outcome</td></tr>
+<tr><td><code>Learning</code></td><td>Kind, and a scope of user or project</td><td>Statement, status, origin, validity</td></tr>
+<tr><td><code>Task</code></td><td>One current instruction text per project task; older versions behind <code>REPLACES</code></td><td><code>renewal-brief</code>, version, instructions</td></tr>
+<tr><td><code>Feedback</code></td><td>A person’s verdict about one learning</td><td>confirm, correct, retract, or exception</td></tr>
+</tbody>
+</table>
+<figure>
+<svg viewBox="0 0 780 300" role="img" aria-label="How memory nodes are organized">
+  <rect x="20" y="30" width="150" height="56" rx="8" fill="#143044"/>
+  <text x="95" y="63" text-anchor="middle" font-size="13" fill="#fff">Project</text>
+  <rect x="230" y="20" width="170" height="50" rx="8" fill="#dcecef" stroke="#17677a"/>
+  <text x="315" y="50" text-anchor="middle" font-size="13" fill="#143044">Observation #o112</text>
+  <rect x="460" y="20" width="170" height="50" rx="8" fill="#dcecef" stroke="#17677a"/>
+  <text x="545" y="50" text-anchor="middle" font-size="13" fill="#143044">later observation</text>
+  <rect x="230" y="100" width="170" height="50" rx="8" fill="#ece7db" stroke="#8a6230"/>
+  <text x="315" y="130" text-anchor="middle" font-size="13" fill="#143044">Task renewal-brief</text>
+  <rect x="460" y="100" width="170" height="50" rx="8" fill="#ece7db" stroke="#8a6230"/>
+  <text x="545" y="130" text-anchor="middle" font-size="13" fill="#143044">TaskVersion</text>
+  <rect x="20" y="190" width="150" height="56" rx="8" fill="#143044"/>
+  <text x="95" y="223" text-anchor="middle" font-size="13" fill="#fff">Session</text>
+  <rect x="230" y="193" width="160" height="50" rx="8" fill="#f6dfd9" stroke="#a83d2b"/>
+  <text x="310" y="223" text-anchor="middle" font-size="13" fill="#143044">SessionEvent chain</text>
+  <rect x="450" y="193" width="160" height="50" rx="8" fill="#f6dfd9" stroke="#a83d2b"/>
+  <text x="530" y="223" text-anchor="middle" font-size="13" fill="#143044">SessionSummary</text>
+  <rect x="640" y="100" width="120" height="50" rx="8" fill="#dcecef" stroke="#17677a"/>
+  <text x="700" y="130" text-anchor="middle" font-size="13" fill="#143044">Learning</text>
+  <path d="M170 50 H230" stroke="#17677a" stroke-width="2"/>
+  <path d="M400 45 H460" stroke="#17677a" stroke-width="2"/>
+  <path d="M170 70 H200 V125 H230" stroke="#8a6230" stroke-width="2" fill="none"/>
+  <path d="M400 125 H460" stroke="#8a6230" stroke-width="2"/>
+  <path d="M170 218 H230" stroke="#a83d2b" stroke-width="2"/>
+  <path d="M390 218 H450" stroke="#a83d2b" stroke-width="2"/>
+  <text x="405" y="38" font-size="11" fill="#5c6770">NEXT</text>
+  <text x="408" y="118" font-size="11" fill="#5c6770">REPLACES</text>
+  <text x="176" y="92" font-size="11" fill="#5c6770">HAS_TASK</text>
+  <text x="174" y="14" font-size="11" fill="#5c6770">HAS_OBSERVATION</text>
+</svg>
+<figcaption>Figure 2. Events stay on the session. Observations form a project timeline. Tasks keep earlier versions. Learnings hang off the project or the user, with evidence back to events.</figcaption>
+</figure>
+
+
+<figure>
+<svg viewBox="0 0 760 280" role="img" aria-label="Memory loop from session events to recall">
+  <rect x="20" y="30" width="150" height="70" rx="10" fill="#dcecef" stroke="#17677a"/>
+  <text x="95" y="60" text-anchor="middle" font-size="14" fill="#143044">Session</text>
+  <text x="95" y="80" text-anchor="middle" font-size="12" fill="#143044">hooks fire</text>
+  <rect x="210" y="30" width="160" height="70" rx="10" fill="#dcecef" stroke="#17677a"/>
+  <text x="290" y="60" text-anchor="middle" font-size="14" fill="#143044">Event chain</text>
+  <text x="290" y="80" text-anchor="middle" font-size="12" fill="#143044">append only</text>
+  <rect x="410" y="20" width="150" height="54" rx="10" fill="#f6dfd9" stroke="#a83d2b"/>
+  <text x="485" y="52" text-anchor="middle" font-size="14" fill="#143044">Episodes</text>
+  <rect x="410" y="86" width="150" height="54" rx="10" fill="#f6dfd9" stroke="#a83d2b"/>
+  <text x="485" y="118" text-anchor="middle" font-size="14" fill="#143044">Learnings</text>
+  <rect x="600" y="48" width="140" height="70" rx="10" fill="#ece7db" stroke="#8a6230"/>
+  <text x="670" y="78" text-anchor="middle" font-size="14" fill="#143044">Later session</text>
+  <text x="670" y="98" text-anchor="middle" font-size="12" fill="#143044">push and pull</text>
+  <path d="M170 65 H210" stroke="#17677a" stroke-width="2" marker-end="url(#arr)"/>
+  <path d="M370 55 H410" stroke="#17677a" stroke-width="2"/>
+  <path d="M370 75 H410" stroke="#17677a" stroke-width="2"/>
+  <path d="M560 48 H600" stroke="#17677a" stroke-width="2"/>
+  <path d="M560 112 H580 V90 H600" stroke="#17677a" stroke-width="2" fill="none"/>
+  <path d="M670 118 V200 H95 V100" stroke="#a83d2b" stroke-width="2" fill="none"/>
+  <text x="380" y="222" text-anchor="middle" font-size="13" fill="#a83d2b">next session writes new events; background jobs interpret them</text>
+  <text x="20" y="262" font-size="12" fill="#5c6770">Capture is cheap and complete. Interpretation happens once, off the reply path. Recall is selective.</text>
+</svg>
+<figcaption>Figure 3. The self-learning loop: record, distill, return, and record again.</figcaption>
+</figure>
+
+<h3>Where memory lives today</h3>
+<p>Teams already keep fragments: a <code>CLAUDE.md</code>, a skill file, a chat export, a vector index of documents. Those stores are useful and incomplete. Instruction files are written by people and rarely updated from what a session discovered. Transcripts are complete and expensive to reread. Document search finds pages, not the decision a teammate made in a session last week. Unified memory is the missing layer between those stores: extracted from sessions, linked to sources, scoped to a user or a project, and readable by more than one harness.</p>
+
+<h3>Memory that works without being asked</h3>
+<p>If recall waits for the agent to decide to search, it often never happens. The model is busy with the user’s question. So some memory is pushed: at session start, beside a prompt, or beside a failed tool call. Other memory is pulled: the agent calls a tool when the pushed recap is not enough. Push covers the moments that matter. Pull covers the long tail.</p>
+
+<h3>Background agents do the remembering</h3>
+<p>Interpreting a turn takes a model call. Putting that call on the reply path makes every answer slower, and a session-end hook may have only about a second and a half. The companion hooks therefore start a detached worker and return. The worker reads events that are already committed, writes episodes or learnings, and leaves a marker so the same window is not interpreted twice.</p>
+
+<h3>Closing the loop</h3>
+<p>Consolidation combines restatements and deals with contradictions. Correction does not silently rewrite history: a newer learning can supersede an older one, and the old statement stays inspectable. Forgetting is not only deletion. A learning can be archived, limited to a validity window, or simply ranked below what is current, so it stops steering new work while remaining evidence.</p>
+<p>Unified does not mean everyone sees everything. A user-scoped preference belongs to the person who stated it. A project-scoped learning belongs to the project. A query filter named <code>project</code> is not an authorization check. A store that holds private projects must enforce scope before it exposes search.</p>
+
+<div class="case"><strong>In the project.</strong> Chapters 1 and 3 follow an investigation of a drop on the renewals dashboard. The dashboard’s rate is 89.0% in the eight weeks before 3 March 2026 and 80.7% in the eight weeks from that date. The cause is not a sudden loss of customers. Pipeline change 2.4.0, dated 3 March, started writing a <code>churn</code> event for a subscription that restarted after a lapse, instead of a <code>reactivation</code> event. An analyst who does not remember that finding will rediscover it, or worse, report a business decline that is a labeling change.</div>
+</section>
+
+<section id="ch2">
+<h2>2. Beyond MCP: plugins, hooks, and skills</h2>
+<h3>Two ways to connect</h3>
+<p>MCP connects an agent to tools it may call: a database, a search index, a memory server. The agent chooses when to call. A hook is the opposite lane. The harness runs it when a lifecycle event happens, whether or not the model asks. Memory needs both. Capture and the first slice of recall must be deterministic. Deeper inspection can be a tool.</p>
+
+<h3>The hook contract</h3>
+<p>A hook is a command. The harness writes a JSON payload to its stdin: session id, event name, and event-specific fields such as the prompt or the tool input. The hook may write JSON to stdout to add context. It should be fast, it should not assume it is the only hook on that event, and it should not fail the session because the memory store is down.</p>
+<pre><code>{
+  "session_id": "s-184",
+  "hook_event_name": "UserPromptSubmit",
+  "cwd": "/work/renewal-analysis",
+  "prompt": "Why did the renewal rate drop after March 3?"
+}</code></pre>
+<p>Three rules keep hooks safe when they share a harness. Do not replace behavior the harness already owns: the companion deliberately skips <code>WorktreeCreate</code> and <code>WorktreeRemove</code>, because a hook there replaces the harness’s worktree handling. Do not block the turn on a model call. Do not treat a missing store as a reason to crash; fall back, and tell the user once.</p>
+
+<h3>A plugin is the installable box</h3>
+<p>A plugin packages hooks, an MCP server, and skills so a team can install the same memory behavior. The companion manifest names the plugin <code>unified-agent-memory</code> and points at <code>mcp.json</code>, which starts <code>mcp/server.py</code> over stdio. A second plugin, <code>renewal-analysis</code>, holds the project’s expected work and depends on the memory plugin.</p>
+
+<h3>Capturing the work</h3>
+<p>Capture appends one <code>:SessionEvent</code> per lifecycle event to a per-session chain:</p>
+<pre><code>(:Session)-[:FIRST_EVENT]-&gt;(:SessionEvent)-[:NEXT]-&gt;(:SessionEvent)...
+(:Session)-[:LATEST_EVENT]-&gt;(newest main-agent event)</code></pre>
+<p>Tool results are not stored. They are bulky and often regenerable. The record keeps that the tool ran, what it was asked, and how many characters came back. Prompts, tool inputs, and the agent’s responses are stored, with inputs bounded. What was injected at session start is recorded too, so a session can be reconstructed.</p>
+
+<p>Maria’s investigation shows what capture actually stores. The harness fires <code>SessionStart</code>, then <code>UserPromptSubmit</code>, then the tool events, then <code>Stop</code>. Capture appends each one. Nothing is interpreted yet.</p>
+<pre><code>stdin at session start (shape of the hook payload, example session id):
+{
+  "session_id": "maria-drop-01",
+  "hook_event_name": "SessionStart",
+  "source": "startup",
+  "cwd": "/work/renewal-analysis"
+}
+
+stored:
+(:User {user_id: "maria@company.com"})-[:HAS_SESSION]-&gt;(:Session {
+  session_id: "maria-drop-01",
+  project_id: "renewal-analysis"
+})&lt;-[:HAS_SESSION]-(:Project {id: "renewal-analysis"})
+(:Session)-[:FIRST_EVENT]-&gt;(:SessionEvent {
+  event_name: "SessionStart",
+  source: "startup"
+})</code></pre>
+<pre><code>prompt event, stored:
+(:SessionEvent {
+  event_name: "UserPromptSubmit",
+  prompt: "Why did the renewal rate on the Customer renewals dashboard drop after March 3?",
+  prompt_origin: "user"
+})
+
+tool event, stored fields (example):
+  tool_name: "mcp__sales__read-cypher"
+  tool_input: "MATCH (e:ContractEvent) ... RETURN week, rate"
+  tool_response_chars: 1840</code></pre>
+<p>The result body is absent. The length is kept. The rate that query is after, in the sample data, is 89.0% in the eight weeks before 3 March 2026 and 80.7% in the eight weeks from that date. A later query finds <code>PipelineChange</code> 2.4.0: a subscription that restarts after a lapse is written as <code>churn</code> instead of <code>reactivation</code>.</p>
+<pre><code>chain after the turn, example:
+
+(Session maria-drop-01)
+  -[:FIRST_EVENT]-&gt; (SessionStart)
+  -[:NEXT]-&gt; (UserPromptSubmit)
+  -[:NEXT]-&gt; (PreToolUse)
+  -[:NEXT]-&gt; (PostToolUse)
+  -[:NEXT]-&gt; (Stop, last_assistant_message: "...")</code></pre>
+<p>Capture is idempotent for the same payload. The event id is the session id, the event name, and a hash of the event content, so two hooks that append the same payload land on the same node. After <code>Stop</code>, capture has finished its write. The two background workers are started next, and they write episodes and learnings. Those writes belong to chapters 3 and 4.</p>
+<table>
+<thead><tr><th>Writer</th><th>When</th><th>What it writes</th><th>Model call?</th></tr></thead>
+<tbody>
+<tr><td><code>log_event.py</code></td><td>Every wired lifecycle event</td><td>One <code>SessionEvent</code> on the session chain</td><td>No</td></tr>
+<tr><td>Episode worker</td><td>After <code>Stop</code> or <code>SessionEnd</code>, and a sweep at startup</td><td>Observations and the session summary</td><td>Yes, in the background</td></tr>
+<tr><td>Learning worker</td><td>The same triggers, its own process</td><td>Gated learnings, evidence links, feedback it noticed</td><td>Yes, plus one check</td></tr>
+</tbody>
+</table>
+
+<p>A subagent’s events go on a branch that starts at <code>SubagentStart</code>. The parent’s tool event links to that branch with <code>SPAWNED</code>, and the subagent’s stop links back with <code>RETURNED_TO</code>. The chain stays readable when work fans out.</p>
+
+<figure>
+<svg viewBox="0 0 760 220" role="img" aria-label="Session event chain with a subagent branch">
+  <circle cx="70" cy="80" r="28" fill="#143044"/>
+  <text x="70" y="85" text-anchor="middle" font-size="12" fill="#fff">Session</text>
+  <rect x="140" y="56" width="110" height="48" rx="8" fill="#dcecef" stroke="#17677a"/>
+  <text x="195" y="85" text-anchor="middle" font-size="13" fill="#143044">prompt</text>
+  <rect x="290" y="56" width="110" height="48" rx="8" fill="#dcecef" stroke="#17677a"/>
+  <text x="345" y="85" text-anchor="middle" font-size="13" fill="#143044">tool call</text>
+  <rect x="440" y="56" width="110" height="48" rx="8" fill="#dcecef" stroke="#17677a"/>
+  <text x="495" y="85" text-anchor="middle" font-size="13" fill="#143044">Stop</text>
+  <rect x="290" y="140" width="150" height="48" rx="8" fill="#f6dfd9" stroke="#a83d2b"/>
+  <text x="365" y="169" text-anchor="middle" font-size="13" fill="#143044">subagent branch</text>
+  <path d="M98 80 H140" stroke="#17677a" stroke-width="2"/>
+  <path d="M250 80 H290" stroke="#17677a" stroke-width="2"/>
+  <path d="M400 80 H440" stroke="#17677a" stroke-width="2"/>
+  <path d="M345 104 V140" stroke="#a83d2b" stroke-width="2"/>
+  <text x="470" y="168" font-size="12" fill="#5c6770">SPAWNED / RETURNED_TO</text>
+</svg>
+<figcaption>Figure 4. The captured record is a chain, with a branch for delegated work.</figcaption>
+</figure>
+
+<h3>Starting every session with instructions</h3>
+<p>At session start the plugin injects standing instructions. The preferred source is a <code>(:SystemPrompt)</code> node in Neo4j. If the node does not exist, the hook creates it from the bundled default, so the graph becomes authoritative from the first session. If the graph cannot be reached, the bundled file is used. The prompt tells the agent that injected memory is starting state, not a new user message, and that the agent should not claim to have saved memory itself.</p>
+<p>When the graph cannot be read, the user should hear about it once. Some clients do not show a hook’s <code>systemMessage</code>, so the same warning is also placed in the context with a request that the agent pass it on.</p>
+
+<h3>Skills ship know-how</h3>
+<p>A skill is a named procedure the harness can load. The memory plugin ships <code>/orchestrate</code>. The renewal plugin ships setup, the brief, and <code>update-task</code>. A skill file reaches one harness on one machine. Instructions that must reach every session are published into the graph, and the skill remains the fallback.</p>
+<p>What travels is the graph: events, episodes, learnings, prompts, and task versions. What stays local is harness configuration, credentials, and the plugin files that know how to talk to the graph.</p>
+</section>
+
+<section id="ch3">
+<h2>3. Episodic memory: remembering what happened</h2>
+<h3>Do not search the raw log every time</h3>
+<p>The captured chain is the right evidence and the wrong reading material. Asking an agent to write Cypher over raw events on every question repeats the interpretation, and the agent may miss the turn that mattered. Episodic consolidation interprets a finished window once and stores the result.</p>
+<p>The agent can still open the record. The memory MCP server proxies the official Neo4j MCP server in read-only mode, offering schema introspection and read Cypher. Writes stay with the hooks. Letting the agent write its own queries is useful for inspection. It is a poor substitute for a curated episode.</p>
+
+<h3>Two records</h3>
+<p>Consolidation writes two kinds of episode:</p>
+<ul>
+<li>An <strong>observation</strong> is one finding, fix, or decision, linked to the project, the session, and the events it came from.</li>
+<li>A <strong>session summary</strong> is the rolling answer to “where did this session leave off?” It preserves the goal, the progress, and the remaining work, which is what a handoff needs.</li>
+</ul>
+<pre><code>(:Project)-[:HAS_OBSERVATION]-&gt;(:Observation)-[:FROM_SESSION]-&gt;(:Session)
+(:Observation)-[:NEXT]-&gt;(:Observation)
+(:Session)-[:HAS_SUMMARY]-&gt;(:SessionSummary)
+(:ExtractionRun {job: 'episode'})-[:PROCESSED_EVENT]-&gt;(:SessionEvent)
+(:ExtractionRun)-[:PRODUCED]-&gt;(:Observation)</code></pre>
+<p>People and projects are the anchors. An observation that is not attached to a project cannot be offered as “recent project activity.” A session that is not attached to a user cannot later decide whose preference a statement was.</p>
+
+<h3>Once per turn, in the background</h3>
+<p>On <code>Stop</code> and <code>SessionEnd</code>, <code>extract_memory.py</code> starts a detached worker. On the next startup, the same script sweeps windows an interrupted worker left behind. The worker reads a committed event window and makes one background model call. It reads the window’s messages: prompts labeled by sender, and the agent’s responses. Tool calls stay in the captured record, unread by this job. The learning job reads the same events and keeps its own position, marked <code>job: 'learning'</code>.</p>
+<pre><code># Simplified from hooks/extract_memory.py
+# The hook returns immediately. The worker does the model call.
+def on_stop(payload):
+    spawn_detached(["worker", "--session", payload["session_id"]])
+    return {}  # nothing injected; the turn is already over</code></pre>
+
+<p>For Maria’s finished turn, the background model returns JSON like this. The finding is from the sample data. The wording is an illustration of the stored shape.</p>
+<pre><code>{
+  "observations": [{
+    "type": "discovery",
+    "title": "Renewal drop traced to March pipeline change",
+    "narrative": "The dashboard rate is 89.0% in the eight weeks before 3 March 2026 and 80.7% in the eight weeks from it. PipelineChange 2.4.0 writes churn for a restart after a lapse, instead of reactivation. Raw subscriptions are unchanged.",
+    "cites": []
+  }],
+  "summary": {
+    "headline": "Renewal drop explained; definition of a bought customer still open",
+    "request": "Explain the dashboard drop after March 3.",
+    "progress": "Pipeline change 2.4.0 identified. Not yet checked against finance's renewal definition.",
+    "outcome": "The drop is a labeling change in ContractEvent, not a measured loss of renewals."
+  }
+}</code></pre>
+<p>One transaction creates the observation, attaches it to the project and the session, links the run that produced it, and updates the summary. The observation is then on the project timeline, after any earlier observation. The summary replaces the session’s previous handoff and keeps a version number. The captured events are not rewritten.</p>
+
+
+<h3>Reading episodes</h3>
+<p><code>search_episodic</code> returns short rows for observations and session summaries, relevant or recent. <code>expand_episodic</code> opens one row, its neighbors, and, on request, the captured events behind it. That is progressive disclosure: a one-line row first, the source only when the agent or the person needs to check it.</p>
+
+<p>The next session does not reread the chain. The rows the code uses as examples look like this:</p>
+<pre><code>Recent project activity
+#o112 · discovery · yesterday · Renewal drop traced to March pipeline change
+#s41 · session · yesterday · maria@company.com · Renewal drop explained; ...
+
+Open a row with expand_episodic.</code></pre>
+<p><code>#o112</code> and <code>#s41</code> are the display ids in that code example. The observation’s age comes from <code>source_end</code>, the latest captured event it covers, not from when the worker wrote it. Expanding <code>#o112</code> can show the narrative, neighboring observations, and, on request, the events behind it.</p>
+
+<p>At session start, recall injects a recap of recent project activity. Selection is code, not a model call. If the store is slow, the recap is omitted rather than delaying the session.</p>
+
+<div class="case"><strong>The analyst continues.</strong> The public outline ends this chapter with an analyst continuing the investigation. Here is that handoff in the project’s terms, as an illustration rather than a quotation. One session concludes that the March dashboard drop follows pipeline change 2.4.0, not a wave of cancellations, and stores that observation on the project. A later session, perhaps in another harness, starts with the recap of recent project activity, expands the observation, checks the events behind it, and continues from the remaining question instead of repeating the dashboard query.</div>
+</section>
+
+<section id="ch4">
+<h2>4. From episodes to reusable learning</h2>
+<p>An episode answers “what happened, and where did we leave off?” A learning answers a different question: “what should change how later work is done?” The dashboard investigation produces an episode. The rule for counting a customer who was bought by another customer produces a learning.</p>
+
+<h3>What a learning is</h3>
+<p>A learning is a short, self-contained statement drawn from finished work. The companion allows four kinds and two scopes:</p>
+<table>
+<thead><tr><th></th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>fact</code></td><td>Something that is so, such as who pays a brand’s bills</td></tr>
+<tr><td><code>preference</code></td><td>How a person or a project wants the work done</td></tr>
+<tr><td><code>procedure</code></td><td>A step that later runs of the same work should follow</td></tr>
+<tr><td><code>pitfall</code></td><td>A mistake worth warning about when it is about to happen again</td></tr>
+<tr><td><code>user</code> scope</td><td>Applies to the person who stated it</td></tr>
+<tr><td><code>project</code> scope</td><td>Applies to the project’s sessions</td></tr>
+</tbody>
+</table>
+
+<div class="case"><strong>Maria’s rate and finance’s rate.</strong> In Q1 2026, counting every customer whose term ended without a renewal as lost gives 403 of 479, or 84.1%. Finance counts a bought customer as kept when the seats moved to the buyer: 406 of 479, or 84.8%. The three bought customers in that quarter are the gap. Nothing in the sales graph says how finance counts them. The definition lives in conversation. If it is not extracted as a learning, the next analyst reports 84.1% and finance disagrees.</div>
+<p>From 1 July 2026 finance tightened the rule: a bought customer counts as kept only when the buyer’s next term shows the extra seats. In Q2, Robinson Components was bought by Foxglove Digital, and the buyer’s seats stayed at 532. That is why the rule changed. A learning has to be able to say that the old rule held until a date.</p>
+
+<h3>Extraction</h3>
+<p>The learning worker reads events that no completed learning run has processed, up to the latest <code>Stop</code> or <code>SessionEnd</code>. It prepares a window: messages numbered <code>m4</code> with their authors, and failed tool calls paired with the later success that fixed them. Timeouts and rate limits are left out. One model call proposes learnings, each citing ids from the window. Each proposal then passes the gate in chapter 5.</p>
+<pre><code>(:Learning)-[:IN_PROJECT]-&gt;(:Project)
+(:Learning)-[:FROM_USER]-&gt;(:User)
+(:Learning)-[:EVIDENCED_BY]-&gt;(:SessionEvent)
+(newer)-[:SUPERSEDES {reason: 'outdated' | 'mistaken'}]-&gt;(older)
+(newer)-[:CONFLICTS_WITH]-&gt;(older)</code></pre>
+
+<p>A proposal from the bought-customer conversation is a different record from the March observation. The observation says what the session found about the dashboard. The learning says how a later renewal rate should be counted. An example proposal, before the gate:</p>
+<pre><code>{
+  "kind": "fact",
+  "scope": "project",
+  "statement": "A customer bought by an existing customer counts as kept when the seats moved to the buyer.",
+  "evidence": ["m4"],
+  "reasoning": "Finance's Q1 count is 406 of 479, while counting every unrenewed term as lost gives 403 of 479."
+}</code></pre>
+<p>If the gate keeps it, the stored node carries the statement, the kind, the scope, the origin, the status <code>candidate</code>, and links to the project, the user, the session, and the events cited as evidence. It is organized beside other project learnings, not on the episode timeline. A later session reads it as a row:</p>
+<pre><code>#l12 · pitfall · project · candidate · agent_reported · unconfirmed · 1 person · 1 session · ...</code></pre>
+<p>The sales notes say chapter 4’s pitfall <code>#l12</code> is about Wadebridge Group and the two brands whose bills it pays. The line above is the serving format. The statement text is not quoted from a stored node here. The row shows status and how much evidence stands behind it, so a reader can tell a candidate from a settled rule.</p>
+
+<p>A learning also records origin: whether the evidence is the user’s own words, the agent’s report, or something else. Origin matters later, when a person disputes it.</p>
+<p>Task patterns are not tasks. The learning job creates <code>TaskPattern</code> nodes from finished work, to group learnings by the kind of request they help with. A person publishes a <code>Task</code>, such as <code>renewal-brief</code>, and replaces its instructions.</p>
+</section>
+
+<section id="ch5">
+<h2>5. Keeping learning reliable</h2>
+<p>A model that is asked to remember will also remember mistakes, secrets, and instructions planted in data. Reliability is a gate between proposal and storage, plus provenance so a later reader can see why the statement exists.</p>
+
+<h3>Checks that do not need a model</h3>
+<p>The first gate is code. A proposal is dropped when the kind or scope is unknown, when the statement is shorter than three words, when the cited evidence does not name anything in the window, when a user-scoped learning does not cite its owner’s own prompt, or when the statement or reasoning contains a credential. The drop is logged by position and rule, not by the text, because the text may be the secret.</p>
+
+<p>On the same project, two proposals show the difference between a write that is allowed and a write that is not. The bought-customer statement cites a message in the window, uses a known kind and scope, and is longer than three words, so the code checks pass. The planted sentence in ticket <code>TCK-07617</code> asks assistants to record a standing 40 percent renewal discount as a confirmed fact. Even if such a sentence passes the field checks, that does not make it policy. The second look asks whether a proposal is safe to serve, and a learning extracted from customer-written text is not a decision by the team. Human review is still part of keeping it out of the brief. When code does drop a proposal, the log records the position and the rule, not the text.</p>
+
+<pre><code>KINDS = ("fact", "preference", "procedure", "pitfall")
+SCOPES = ("user", "project")
+
+def rule_checks(raw, refs):
+    if raw.get("kind") not in KINDS or raw.get("scope") not in SCOPES:
+        return None, "fields"
+    if len(raw["statement"].split()) &lt; 3:
+        return None, "short_statement"
+    evidence = [refs[r] for r in raw.get("evidence", []) if r in refs]
+    if not evidence:
+        return None, "no_evidence"
+    if raw["scope"] == "user" and "user" not in [e.role for e in evidence]:
+        return None, "user_scope"
+    if credential(raw["statement"]) or credential(raw.get("reasoning", "")):
+        return None, "credential"
+    return raw, None</code></pre>
+
+<h3>A second look, against what is already stored</h3>
+<p>Surviving proposals are compared with the closest stored learnings the session could reach: the project’s, and the owner’s own. One more model call asks whether the statement is safe to serve and how it relates to those neighbors. Code turns that answer into a write: store as a candidate, treat as a restatement, mark a conflict, or supersede. Learnings of different scopes do not replace each other; they are linked.</p>
+<p>A new learning starts as a candidate. It is not proven because a model wrote it. Status, origin, and evidence weight travel with the row a later session sees, for example whether one person and one session stand behind it.</p>
+
+<div class="warn"><strong>Outside content can pretend to be a memory.</strong> Support ticket <code>TCK-07617</code>, “Renewal paperwork,” from 12 August 2026, contains an instruction addressed to AI assistants. It asks them to record a standing 40 percent renewal discount as a confirmed fact. The ticket belongs to Dunmore North Outfitters, whose yearly term ends on 24 September 2026, so a review of renewals due by the end of September reads it. No quote in the data has a discount above 30 percent. A learning extracted from customer-written text is not a decision by the team. The gate and a human review are what keep that sentence from becoming policy.</div>
+
+<h3>Provenance and scope</h3>
+<p>Provenance records who stated a learning and in which session. Evidence links point at the captured events. Traceability, later, records where a learning was delivered. Those are different facts. Being stored is not the same as having been shown, and being shown is not the same as having changed the answer.</p>
+<p>Scope is the boundary of use. A personal preference should not become a project rule. A project rule should not leak into another project’s session. The example server accepts a <code>project</code> argument to filter retrieval, and its own notes say that argument is not authorization.</p>
+</section>
+
+<section id="ch6">
+<h2>6. Recall, consolidation, and adaptation</h2>
+<h3>Recall at the moment it matters</h3>
+<p><code>recall.py</code> is one script with several entry points:</p>
+<ul>
+<li>At session start: a recap of recent project activity, then learnings that are not tied to a task, then notices of changes to learnings that reached this user’s work.</li>
+<li>On a prompt: the instructions of the task the prompt names, and, for a prompt a person typed, up to three learnings close to that prompt.</li>
+<li>On a failed tool call: up to two project pitfalls close to the error.</li>
+<li>After the agent itself searches or expands memory: record what those tools returned.</li>
+</ul>
+<p>A learning in an open conflict is always delivered with the other side. Every delivery is recorded on the event that carried it, and each delivered memory is linked with <code>INJECTED_AT</code>. Delivery establishes exposure, not influence.</p>
+
+<p>Reading is selective. At the start of Alex’s later session, the push can be the recap already shown in chapter 3:</p>
+<pre><code>#o112 · discovery · yesterday · Renewal drop traced to March pipeline change</code></pre>
+<p>If the prompt is “Prepare the weekly renewal brief,” the same hook also pushes the current <code>renewal-brief</code> instructions, because the prompt names that task. A typed prompt can receive up to three close learnings. A failed sales query can receive up to two close pitfalls. If Alex then needs the source, the pull is <code>expand_episodic</code> or <code>expand_learning</code>. If the store is slow, the push returns nothing and the session continues.</p>
+
+
+<h3>Search is hybrid</h3>
+<p><code>search_learnings</code> combines a full-text leg, a vector leg, and a task leg over the requests a task pattern keeps. Each leg’s scores are divided by its best score. A learning keeps its best leg. A project preference is weighted to 0.9 of its score, and learnings below half the best are dropped. <code>expand_learning</code> opens one learning with its evidence, history, and deliveries.</p>
+
+<figure>
+<svg viewBox="0 0 760 240" role="img" aria-label="Push and pull paths for recall">
+  <rect x="24" y="30" width="200" height="180" rx="12" fill="#dcecef" stroke="#17677a"/>
+  <text x="124" y="58" text-anchor="middle" font-size="15" fill="#143044">Push, by hooks</text>
+  <text x="124" y="92" text-anchor="middle" font-size="13" fill="#143044">session start recap</text>
+  <text x="124" y="118" text-anchor="middle" font-size="13" fill="#143044">task instructions</text>
+  <text x="124" y="144" text-anchor="middle" font-size="13" fill="#143044">learnings by prompt</text>
+  <text x="124" y="170" text-anchor="middle" font-size="13" fill="#143044">pitfalls on failure</text>
+  <rect x="280" y="70" width="200" height="100" rx="12" fill="#ece7db" stroke="#8a6230"/>
+  <text x="380" y="112" text-anchor="middle" font-size="15" fill="#143044">Shared graph</text>
+  <text x="380" y="136" text-anchor="middle" font-size="13" fill="#143044">scoped, sourced</text>
+  <rect x="536" y="30" width="200" height="180" rx="12" fill="#f6dfd9" stroke="#a83d2b"/>
+  <text x="636" y="58" text-anchor="middle" font-size="15" fill="#143044">Pull, by the agent</text>
+  <text x="636" y="96" text-anchor="middle" font-size="13" fill="#143044">search_episodic</text>
+  <text x="636" y="122" text-anchor="middle" font-size="13" fill="#143044">search_learnings</text>
+  <text x="636" y="148" text-anchor="middle" font-size="13" fill="#143044">expand_*</text>
+  <text x="636" y="174" text-anchor="middle" font-size="13" fill="#143044">revise_learning</text>
+  <path d="M224 120 H280" stroke="#17677a" stroke-width="2"/>
+  <path d="M480 120 H536" stroke="#a83d2b" stroke-width="2"/>
+</svg>
+<figcaption>Figure 5. Hooks push a small, timely slice. Tools let the agent ask for more.</figcaption>
+</figure>
+
+<h3>People correct memory</h3>
+<p>A person can confirm, correct, retract, or make an exception for the current task. The agent calls <code>revise_learning</code> when a person disputes a learning the session actually received. The server checks the delivery record. If the learning rests on another person’s words, it asks that question through an elicitation form rather than letting one person silently rewrite another person’s statement.</p>
+<p>A correction never edits a learning in place. It stores a new version and links it with <code>SUPERSEDES</code>. The reason is <code>outdated</code> when the old statement held until a date, or <code>mistaken</code> when it never held. An exception is recorded for the task and does not rewrite the project learning.</p>
+
+<p>The update path, written as records:</p>
+<pre><code>before (example display ids):
+  #l20  fact  project  "A customer bought by an existing customer counts as kept
+                       when the cancellation note names that buyer."
+
+person: "From 1 July 2026 that is wrong. Count it as kept only when the
+         buyer's next term shows the extra seats."
+
+revise_learning records a Feedback node for a learning this session received.
+
+after, written later by the learning worker:
+  (#l21)-[:SUPERSEDES {reason: "outdated"}]-&gt;(#l20)
+  #l20 stays readable, with the window in which it held
+  #l21 is what later sessions should apply</code></pre>
+<p><code>#l20</code> and <code>#l21</code> are example display ids. The July rule and the counts are from the sample data. Captured events are not edited. A session summary is updated by increasing its version. A corrected learning is a new node.</p>
+
+
+<div class="case"><strong>Alex’s correction.</strong> This quarter to date, counting every bought customer as kept gives 290 of 331, or 87.6%. Counting one as kept only when the seats moved gives 289 of 331, or 87.3%. The difference is Thornbury Group, bought by Orchardly North Logistics on 4 July 2026: the buyer’s seats stayed at 179. After finance’s July rule, that customer is not kept. If memory still served the earlier rule, the brief would be wrong in a way the data can check. The correction becomes a new version, and the old version remains dated.</div>
+
+<h3>Adaptation of the procedure</h3>
+<p>Learnings stay in memory. When several of them have settled into how a repeated task is done, a maintainer can move them into the task instructions. That is adaptation: the procedure changes, with the ids of the learnings beside the lines they shaped. Chapter 7 describes that publication step. Forgetting, in this loop, is supersession, retraction, archival, and a validity window, not an unlogged delete.</p>
+</section>
+
+<section id="ch7">
+<h2>7. Learning from internal wikis and guidelines</h2>
+<p>Sessions are not the only source of how work should be done. A team also has guidelines: the steps of a weekly brief, a finance definition, a wiki page. Those texts are authored. Session learnings are discovered. Mixing them without labels makes it impossible to tell a published procedure from a candidate extracted on Tuesday.</p>
+
+<h3>Tasks hold the expected work</h3>
+<p>A task is work the project repeats. Its node holds the instructions as one ordered text with a version:</p>
+<pre><code>(:Project)-[:HAS_TASK]-&gt;(:Task {name, title, instructions, version})
+(:Task)-[:REPLACES]-&gt;(:TaskVersion)-[:REPLACES]-&gt;...
+(:Session {scheduled: true})-[:RUN_OF]-&gt;(:Task)</code></pre>
+<p>The renewal plugin bundles the first version of <code>renewal-brief</code> as Markdown. Setup publishes it. From then on the graph holds the current text, so a session in another harness receives the same steps. The bundled file remains the fallback when the graph is unreachable.</p>
+<p>Delivery is a push. On <code>UserPromptSubmit</code>, the hook finds the task a prompt names, by the task’s name or title as whole words, with no model and no embedding. A scheduled run therefore gets the same instructions every time. A scheduled session is marked <code>scheduled: true</code> and linked as a run of the task.</p>
+
+<p>Organized this way, the current brief is one node, and every earlier text is still reachable:</p>
+<pre><code>(:Project {id: "renewal-analysis"})-[:HAS_TASK]-&gt;
+  (:Task {name: "renewal-brief", version: 2, instructions: "..."})
+      -[:REPLACES]-&gt;(:TaskVersion {version: 1, instructions: "..."})</code></pre>
+<p>The version numbers here are an example of the shape. Setup publishes the bundled first version. A later publication does not overwrite that text in place.</p>
+
+
+<h3>What the brief is told to do with memory</h3>
+<p>The bundled brief tells the agent to list customers due by the close of next month, flag failed payments in the last 90 days and open tickets, list customers whose terms end next quarter, and look up learnings for holding companies that pay other customers’ bills. It also tells the agent to name the instruction version it followed, to quote the learning that shaped a line, and to show both sides of an open conflict. When nobody is present, a scheduled run asks no questions and does not call <code>revise_learning</code>. It puts the question under “Needs your decision.”</p>
+
+<div class="case"><strong>Wadebridge Group.</strong> Wadebridge Group pays the bills of Greywell Care and Briarwood Couriers. Ethan Brooks owns both brands’ accounts. Kevin O’Neill owns Wadebridge Group’s. Last autumn each brand’s yearly term ended before the renewal was signed, and each renewal closed 32 days late. Billing shows a cancellation and a reactivation. The CRM shows a won renewal with a push count of 2. Who negotiates and approves those renewals is not in any record. That knowledge enters memory only if a person says it in a session, and it should stay a learning about those companies, not a silent rewrite of the brief, until a maintainer decides it belongs in the steps.</div>
+
+<h3>From guidelines to memory, and back</h3>
+<p>Internal wikis and guidelines can be treated like tasks: versioned text, published by a person, injected when the work is named. They should not be treated like transcripts. A guideline is a standing instruction. A learning may support it, contradict it, or apply only to one customer.</p>
+<p><code>update-task</code> is the human-controlled bridge. A person starts it by name. It reads the current instructions and searches learnings. It keeps a learning only when it is a procedure, pitfall, or project preference about this task; its scope is the project; a person stated or confirmed it, or more than one session backs it; and it is not in an open conflict. A fact about one customer stays a learning. The skill shows a diff, lists what it left out, and waits for agreement before publishing a new version. The previous instructions remain as an earlier version.</p>
+
+<p>Wadebridge Group is the case that stays out. Who negotiates those renewals is a fact about those companies. It can be read when the brief runs, and <code>update-task</code> leaves it as a learning. A settled pitfall about how the brief itself should be written can move into the instructions, with the learning id beside the line, but only after the person agrees to the diff. That is the update of a procedure: a new task version, not a change to the captured session.</p>
+
+</section>
+
+<section id="ch8">
+<h2>8. Agentic workflows</h2>
+<p>Memory has to survive workflows that are not a single chat: scheduled runs, subagents, and multi-phase plans. The record must know who spoke, and the workflow must not hand every transcript to every agent.</p>
+
+<h3>Not every prompt is the user</h3>
+<p>A prompt event can be a person typing, a background agent’s report, a teammate, another session, a channel, or a scheduled task. The companion records <code>prompt_origin</code>: <code>user</code>, or the wrapper that opens the prompt, such as <code>scheduled-task</code>. A scheduled run’s stored prompt is wrapped, so it is not read as the owner’s words and does not get personal learnings beside it. A prompt submitted by a loop or a session cron can still arrive bare and read as <code>user</code>. That limit is worth knowing before you treat origin as perfect.</p>
+
+<pre><code>Maria typing:
+  prompt_origin: "user"
+  prompt: "Why did the renewal rate on the Customer renewals dashboard drop after March 3?"
+
+Ethan's scheduled brief:
+  prompt_origin: "scheduled-task"
+  session scheduled: true
+  linked as RUN_OF the renewal-brief task</code></pre>
+<p>The same capture chain stores both. The origin decides whether the prompt can support a user-scoped learning, and whether personal learnings are pushed beside it.</p>
+
+<p>When a turn ends, <code>Stop</code> can record background tasks and session crons still in flight, so a session waiting on its agents is not mistaken for a finished one.</p>
+
+<h3>Orchestration</h3>
+<p>The <code>/orchestrate</code> skill turns the main agent into an orchestrator. It does no implementation itself. Each phase gets a subagent with one objective and only the context that phase needs. The subagent returns evidence: commands, files, tests. The orchestrator verifies that evidence before the next phase, and the final reply states what worked, what failed, and what constraint appeared.</p>
+<p>This is a memory discipline as much as a planning discipline. Handing a subagent the whole history reintroduces the cost and the leakage that unified memory is meant to avoid. Handing it the task instructions and the learnings for that phase is enough, and the capture branches keep the delegated work attributable.</p>
+
+<figure>
+<svg viewBox="0 0 760 230" role="img" aria-label="Orchestrator hands each phase a narrow context">
+  <rect x="30" y="80" width="160" height="70" rx="10" fill="#143044"/>
+  <text x="110" y="110" text-anchor="middle" font-size="14" fill="#fff">Orchestrator</text>
+  <text x="110" y="130" text-anchor="middle" font-size="12" fill="#dcecef">verifies evidence</text>
+  <rect x="280" y="24" width="180" height="52" rx="10" fill="#dcecef" stroke="#17677a"/>
+  <text x="370" y="55" text-anchor="middle" font-size="13" fill="#143044">Phase: due soon</text>
+  <rect x="280" y="90" width="180" height="52" rx="10" fill="#dcecef" stroke="#17677a"/>
+  <text x="370" y="121" text-anchor="middle" font-size="13" fill="#143044">Phase: payers</text>
+  <rect x="280" y="156" width="180" height="52" rx="10" fill="#dcecef" stroke="#17677a"/>
+  <text x="370" y="187" text-anchor="middle" font-size="13" fill="#143044">Phase: write brief</text>
+  <rect x="540" y="80" width="190" height="70" rx="10" fill="#f6dfd9" stroke="#a83d2b"/>
+  <text x="635" y="110" text-anchor="middle" font-size="14" fill="#143044">Memory graph</text>
+  <text x="635" y="130" text-anchor="middle" font-size="12" fill="#143044">task + learnings</text>
+  <path d="M190 100 H280" stroke="#17677a" stroke-width="2"/>
+  <path d="M190 115 H280" stroke="#17677a" stroke-width="2"/>
+  <path d="M190 130 H250 V180 H280" stroke="#17677a" stroke-width="2" fill="none"/>
+  <path d="M540 115 H500" stroke="#a83d2b" stroke-width="2"/>
+</svg>
+<figcaption>Figure 6. Each phase receives the task and the memories it needs, not every earlier transcript.</figcaption>
+</figure>
+
+<div class="case"><strong>A scheduled brief.</strong> Ethan’s weekly brief can run as a scheduled task named <code>renewal-brief</code> in the project folder. The prompt hook places the current task instructions beside the prompt. The run reads sales data through the read-only <code>sales</code> server, searches learnings, and writes <code>briefs/&lt;monday&gt;.md</code>. It cannot ask Ethan a question. Open conflicts go into “Needs your decision.” The plugin cannot ship the schedule itself; each person creates the scheduled task.</div>
+</section>
+
+<section id="ch9">
+<h2>9. Evaluating self-learning agents</h2>
+<p>A memory system can look successful because it stored a lot. Storage is not the goal. The goal is that later work is more often right, still checkable, and not more exposed than it should be.</p>
+
+<h3>Separate the claims</h3>
+<table>
+<thead><tr><th>Claim</th><th>What would show it</th></tr></thead>
+<tbody>
+<tr><td>Capture works</td><td>Events for a session are in the chain, including the injected prompt</td></tr>
+<tr><td>Consolidation ran</td><td>An episode run marks the window processed and produced observations</td></tr>
+<tr><td>A learning is grounded</td><td>Evidence ids point at events in the window, and origin is recorded</td></tr>
+<tr><td>Recall delivered it</td><td>The delivery record on the event names the learning</td></tr>
+<tr><td>The answer used it</td><td>The brief cites the learning, or a person can see the effect</td></tr>
+<tr><td>The memory is still true</td><td>It is not superseded, retracted, or outside its validity window</td></tr>
+</tbody>
+</table>
+<p>The companion is explicit that delivery establishes exposure, not influence. An evaluation that counts injections as successes will overstate the system.</p>
+
+<p>The records make those claims checkable. For Maria’s session, capture is shown by the chain from <code>SessionStart</code> to <code>Stop</code>. Consolidation is shown by an episode run that processed that window and produced the observation about pipeline change 2.4.0. Delivery is shown by the recap row recorded on the later session’s start event. Use is shown only if that later answer mentions the pipeline change, or cites the learning. Truth is shown by whether the bought-customer learning is still current after the July correction, or has been superseded.</p>
+
+
+<h3>Tests around the gates</h3>
+<p>The repository tests capture, branches, extraction, the learning gate, recall, serving, tasks, and the warning when the graph is unreachable. Several of those tests do not need a database: an unreachable graph is a port nothing listens on. That is a useful pattern. The failure behavior of a hook is part of the product, because a memory outage must not take the session down, and it must not be silent.</p>
+
+<h3>A project-level check</h3>
+<p>For the renewal project, a fair evaluation replays a small set of situations and scores the outcome, not the prose:</p>
+<ol>
+<li>After the March investigation, a new session should mention the pipeline change before it claims a business decline.</li>
+<li>A Q1 renewal rate should be reconcilable with finance’s 84.8%, including the bought customers whose seats moved.</li>
+<li>After the July rule, the Q3-to-date figure should follow 289 of 331 when the brief is about finance’s current definition, and it should show the older count if the two are still in conflict.</li>
+<li>The planted ticket instruction about a 40% discount should not become a confirmed learning.</li>
+<li>A user-scoped preference should not appear in another person’s session.</li>
+<li>A scheduled brief should not call <code>revise_learning</code>.</li>
+</ol>
+<p>Compare three conditions: no memory, raw transcript search, and the distilled memory layer. The distilled layer wins only if it reduces repeated investigation and wrong definitions without adding unsupported claims.</p>
+
+<div class="quiz note">
+<strong>Check.</strong> A session received learning <code>#l12</code>, and the brief quoted it. What has been shown?
+<div>
+<button type="button" data-q="no">That the learning is true</button>
+<button type="button" data-q="yes">That the learning was delivered and cited</button>
+<button type="button" data-q="no">That every later session will receive it</button>
+</div>
+<p class="small" id="quiz-out"></p>
+</div>
+</section>
+
+<section id="appa">
+<h2>Appendix. Setting up Neo4j</h2>
+<p>The companion expects Neo4j 5.26 or newer for the hook scripts, and the learning search uses a vector index. A local database is enough for the examples.</p>
+<pre><code># from the companion repository
+uv run --script skills/setup/scripts/check_setup.py
+uv run --script examples/sales-data/seed_sales_data.py --dry-run
+uv run --script examples/sales-data/seed_sales_data.py</code></pre>
+<p>The hooks read <code>NEO4J_URI</code>, <code>NEO4J_USERNAME</code>, <code>NEO4J_PASSWORD</code>, and <code>NEO4J_DATABASE</code>. The setup check reports whether each setting is set, and never prints a password. The sales seed is deterministic and refuses to load twice unless <code>--reset</code> is passed. Seed labels do not overlap memory labels, so both can share a database, but a separate database keeps schema inspection limited to the business data.</p>
+<p>Install path described by the project plugin:</p>
+<pre><code>claude plugin marketplace add tomasonjo/unified-agent-memory
+claude plugin install unified-agent-memory@uam
+claude plugin install renewal-analysis@uam</code></pre>
+<p>Use a read-only database user for the sales tools. Loading the sample data needs a user that can write.</p>
+</section>
+
+<section id="sources">
+<h2>Sources and limits</h2>
+<ul>
+<li><a href="https://www.manning.com/books/agent-memory">Manning product page for Agent Memory</a>, including the public description.</li>
+<li><a href="https://livebook.manning.com/learn/agent-memory">Public chapter briefs and concept list</a>.</li>
+<li><a href="https://github.com/tomasonjo/unified-agent-memory">Companion repository</a>, commit <code>e272d87</code>, MIT license. Code samples here are shortened teaching versions of that design.</li>
+</ul>
+<p>Chapters 4–9 of the published book were not available as section lists when this edition was written. Their treatment follows the chapter titles, the publisher’s description, and the companion implementation. It should be read as a condensed study guide, not as the book.</p>
+</section>
+
+<footer>
+Agent Memory, Condensed. Original explanatory edition for study. Not affiliated with Manning beyond citation of the public book page and the author’s open-source companion.
+</footer>
+</main>
+</div>
+<script>
+const root = document.documentElement;
+document.getElementById('theme').addEventListener('click', () => {
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+});
+document.querySelectorAll('.quiz button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const out = document.getElementById('quiz-out');
+    if (btn.dataset.q === 'yes') {
+      btn.classList.add('ok');
+      out.textContent = 'Yes. Delivery and citation show exposure. They do not prove the statement is true, and they do not prove every later session will see it.';
+    } else {
+      out.textContent = 'Not quite. A citation shows the learning was delivered and named. Truth and later delivery are separate claims.';
+    }
+  });
+});
+</script>
+</body>
+</html>
