@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Memory: Systems Architecture &amp; First-Principles Blueprint</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --bg-page: #fafaf7;
+      --bg-card: #ffffff;
+      --bg-subtle: #f3f5f8;
+      --text-primary: #14171f;
+      --text-secondary: #434b5c;
+      --text-muted: #687385;
+      --border-color: #e2e6ee;
+      --code-bg: #0f141e;
+      --code-header: #182030;
+      --svg-bg: #ffffff;
+      --svg-node: #f8fafc;
+      --svg-stroke: #cbd5e1;
+      --svg-text: #14171f;
+      --svg-muted: #526075;
+    }
+
+    html.dark {
+      --bg-page: #0d1117;
+      --bg-card: #131922;
+      --bg-subtle: #1b222e;
+      --text-primary: #e6edf3;
+      --text-secondary: #b5c0cf;
+      --text-muted: #8492a6;
+      --border-color: #262c36;
+      --code-bg: #090d13;
+      --code-header: #131a24;
+      --svg-bg: #0f141d;
+      --svg-node: #19212e;
+      --svg-stroke: #303a49;
+      --svg-text: #e6edf3;
+      --svg-muted: #8b9bb0;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .ed-card { background-color: var(--bg-card); border: 1px solid var(--border-color); }
+    .ed-subtle { background-color: var(--bg-subtle); border: 1px solid var(--border-color); }
+    .ed-border { border-color: var(--border-color); }
+    .t-sec { color: var(--text-secondary); }
+    .t-mut { color: var(--text-muted); }
+
+    /* Operation Badges */
+    .op-write { background: rgba(37, 99, 235, 0.12); color: #2563eb; border: 1px solid rgba(37, 99, 235, 0.28); }
+    .op-organize { background: rgba(124, 58, 237, 0.12); color: #7c3aed; border: 1px solid rgba(124, 58, 237, 0.28); }
+    .op-read { background: rgba(5, 150, 105, 0.12); color: #059669; border: 1px solid rgba(5, 150, 105, 0.28); }
+    .op-update { background: rgba(217, 119, 6, 0.12); color: #d97706; border: 1px solid rgba(217, 119, 6, 0.28); }
+    html.dark .op-write { color: #60a5fa; border-color: rgba(96, 165, 250, 0.35); }
+    html.dark .op-organize { color: #a78bfa; border-color: rgba(167, 139, 250, 0.35); }
+    html.dark .op-read { color: #34d399; border-color: rgba(52, 211, 153, 0.35); }
+    html.dark .op-update { color: #fbbf24; border-color: rgba(251, 191, 36, 0.35); }
+
+    /* Code Blocks */
+    .code-shell {
+      background-color: var(--code-bg);
+      border: 1px solid #242d3d;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      margin: 1.25rem 0;
+    }
+    .code-header {
+      background-color: var(--code-header);
+      border-bottom: 1px solid #242d3d;
+      padding: 0.5rem 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.75rem;
+      color: #cbd5e1;
+    }
+    .code-body {
+      padding: 1rem 1.15rem;
+      overflow-x: auto;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.78rem;
+      line-height: 1.6;
+      color: #e2e8f0;
+    }
+    .code-body code { white-space: pre; }
+
+    /* TOC Sidebar */
+    .toc-link {
+      border-left: 2px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .toc-link.active {
+      border-left-color: #2563eb;
+      background-color: rgba(37, 99, 235, 0.08);
+      color: #2563eb;
+      font-weight: 600;
+    }
+    html.dark .toc-link.active {
+      border-left-color: #60a5fa;
+      background-color: rgba(96, 165, 250, 0.12);
+      color: #60a5fa;
+    }
+
+    /* Diagram Frame */
+    .diagram-frame {
+      background-color: var(--svg-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 0.75rem;
+      padding: 1.15rem;
+      margin: 1.5rem 0;
+      overflow-x: auto;
+    }
+
+    /* Interactive Architecture Node */
+    .arch-node {
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .arch-node:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+    .arch-node.selected {
+      outline: 2px solid #2563eb;
+      outline-offset: 1px;
+    }
+
+    input[type="range"] { accent-color: #2563eb; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body class="antialiased selection:bg-blue-600/20">
+
+  <!-- Mobile Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-950/50 z-40 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+  <!-- Left Fixed Sidebar -->
+  <aside id="sidebar" class="fixed top-0 left-0 bottom-0 w-72 ed-card border-r z-50 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+    <div class="p-4 border-b ed-border">
+      <div class="flex items-start justify-between gap-2">
+        <a href="#top" class="group">
+          <div class="text-[10px] font-mono font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-400">Systems Blueprint Edition</div>
+          <div class="font-serif text-lg font-bold leading-tight mt-0.5 group-hover:text-blue-600 dark:group-hover:text-blue-400">Agent Memory</div>
+          <div class="text-[11px] t-mut mt-0.5">FleetOps · Apex Logistics Dataset</div>
+        </a>
+        <button onclick="toggleSidebar(false)" class="lg:hidden p-1.5 rounded-lg hover:bg-slate-200/50 dark:hover:bg-slate-800 t-mut" aria-label="Close sidebar">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Progress -->
+      <div class="mt-3">
+        <div class="flex justify-between text-[11px] t-mut mb-1">
+          <span>Reading Progress</span>
+          <span id="progress-pct" class="font-mono font-semibold">0%</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div id="progress-bar" class="h-full bg-blue-600 dark:bg-blue-400 transition-all duration-150" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Filter -->
+      <div class="mt-3 relative">
+        <input id="toc-filter" type="text" placeholder="Filter chapters, SQL, labs..." class="w-full text-xs pl-8 pr-3 py-1.5 rounded-lg ed-subtle focus:outline-none focus:ring-2 focus:ring-blue-500/40" />
+        <svg class="w-3.5 h-3.5 t-mut absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+      </div>
+
+      <!-- Quick-Jump Pills for 4 Interactive Labs -->
+      <div class="mt-3 flex flex-wrap gap-1">
+        <a href="#lab-1" class="px-2 py-0.5 text-[10px] font-mono font-semibold rounded-full op-write hover:opacity-80">Lab 1: Arch</a>
+        <a href="#lab-2" class="px-2 py-0.5 text-[10px] font-mono font-semibold rounded-full op-update hover:opacity-80">Lab 2: State</a>
+        <a href="#lab-3" class="px-2 py-0.5 text-[10px] font-mono font-semibold rounded-full op-organize hover:opacity-80">Lab 3: Decay</a>
+        <a href="#lab-4" class="px-2 py-0.5 text-[10px] font-mono font-semibold rounded-full op-read hover:opacity-80">Lab 4: Recall</a>
+      </div>
+    </div>
+
+    <!-- TOC -->
+    <nav id="toc-nav" class="flex-1 overflow-y-auto py-2.5 px-2 space-y-0.5 text-xs">
+      <a href="#ch0" data-chapter="ch0" class="toc-link block px-3 py-2 rounded-r-lg t-sec hover:bg-slate-100 dark:hover:bg-slate-800/60">
+        <div class="font-semibold">0. System Architecture Blueprint</div>
+        <div class="text-[10px] t-mut">T1→T4 Dataset &amp; 3-Tier Map</div>
+      </a>
+      <a href="#ch1" data-chapter="ch1" class="toc-link block px-3 py-2 rounded-r-lg t-sec hover:bg-slate-100 dark:hover:bg-slate-800/60">
+        <div class="font-medium">1. First Principles &amp; 4 Subsystems</div>
+        <div class="text-[10px] t-mut">Working · Episodic · Semantic · Procedural</div>
+      </a>
+      <a href="#ch2" data-chapter="ch2" class="toc-link block px-3 py-2 rounded-r-lg t-sec hover:bg-slate-100 dark:hover:bg-slate-800/60">
+        <div class="font-medium">2. Working Memory &amp; Event Ledger</div>
+        <div class="text-[10px] t-mut">WRITE Ledger · ORGANIZE Sessions</div>
+      </a>
+      <a href="#ch3" data-chapter="ch3" class="toc-link block px-3 py-2 rounded-r-lg t-sec hover:bg-slate-100 dark:hover:bg-slate-800/60">
+        <div class="font-medium">3. Capture &amp; Episodic Memory</div>
+        <div class="text-[10px] t-mut">Sync WAL &lt;15ms + Async Worker</div>
+      </a>
+      <a href="#ch4" data-chapter="ch4" class="toc-link block px-3 py-2 rounded-r-lg t-sec hover:bg-slate-100 dark:hover:bg-slate-800/60">
+        <div class="font-medium">4. Semantic Multi-Store Topology</div>
+        <div class="text-[10px] t-mut">ORGANIZE: pgvector + Neo4j + Alias</div>
+      </a>
+      <a href="#ch5" data-chapter="ch5" class="toc-link block px-3 py-2 rounded-r-lg t-sec hover:bg-slate-100 dark:hover:bg-slate-800/60">
+        <div class="font-medium">5. Evolution, Conflicts &amp; Decay</div>
+        <div class="text-[10px] t-mut">UPDATE: Bi-Temporal &amp; Ebbinghaus</div>
+      </a>
+      <a href="#ch6" data-chapter="ch6" class="toc-link block px-3 py-2 rounded-r-lg t-sec hover:bg-slate-100 dark:hover:bg-slate-800/60">
+        <div class="font-medium">6. Procedural Skills &amp; Self-Improve</div>
+        <div class="text-[10px] t-mut">UPDATE: v2→v3 YAML &amp; Shadow Eval</div>
+      </a>
+      <a href="#ch7" data-chapter="ch7" class="toc-link block px-3 py-2 rounded-r-lg t-sec hover:bg-slate-100 dark:hover:bg-slate-800/60">
+        <div class="font-medium">7. Hybrid Recall &amp; Prompt Packing</div>
+        <div class="text-[10px] t-mut">READ: 5-Stage Pipeline &amp; XML</div>
+      </a>
+      <a href="#ch8" data-chapter="ch8" class="toc-link block px-3 py-2 rounded-r-lg t-sec hover:bg-slate-100 dark:hover:bg-slate-800/60">
+        <div class="font-medium">8. Multi-Agent Scoping &amp; MCP</div>
+        <div class="text-[10px] t-mut">Push-Down ACLs &amp; Subagent Views</div>
+      </a>
+      <a href="#ch9" data-chapter="ch9" class="toc-link block px-3 py-2 rounded-r-lg t-sec hover:bg-slate-100 dark:hover:bg-slate-800/60">
+        <div class="font-medium">9. Evaluation &amp; Production Ops</div>
+        <div class="text-[10px] t-mut">eval_cases.jsonl · OTel · Playbook</div>
+      </a>
+    </nav>
+
+    <div class="p-3 border-t ed-border text-[10px] t-mut flex items-center justify-between font-mono">
+      <span>acct_apex_001</span>
+      <span>$420K ARR</span>
+    </div>
+  </aside>
+
+  <!-- Main Column -->
+  <div class="lg:pl-72 min-h-screen flex flex-col">
+    <!-- Sticky Header -->
+    <header class="sticky top-0 z-30 backdrop-blur-md bg-[#fafaf7]/90 dark:bg-[#0d1117]/90 border-b ed-border">
+      <div class="max-w-5xl mx-auto px-4 sm:px-8 h-14 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleSidebar(true)" class="lg:hidden p-2 -ml-2 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 t-sec" aria-label="Open menu">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="flex items-center gap-2 text-xs t-mut truncate">
+            <span class="hidden sm:inline font-semibold t-sec">fleetops-memory</span>
+            <span class="hidden sm:inline">/</span>
+            <span id="active-breadcrumb" class="font-semibold text-blue-600 dark:text-blue-400 truncate">0. System Architecture Blueprint</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="hidden md:flex items-center gap-1.5 text-[10px] font-mono font-semibold">
+            <span class="px-2 py-0.5 rounded op-write">WRITE</span>
+            <span class="px-2 py-0.5 rounded op-organize">ORGANIZE</span>
+            <span class="px-2 py-0.5 rounded op-read">READ</span>
+            <span class="px-2 py-0.5 rounded op-update">UPDATE</span>
+          </div>
+          <button onclick="toggleTheme()" class="p-2 rounded-lg ed-card hover:border-blue-500/50 transition-colors t-sec" aria-label="Toggle theme">
+            <svg id="icon-sun" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <svg id="icon-moon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-8 py-10 space-y-20">
+
+      <!-- =================================================================== -->
+      <!-- CHAPTER 0: SYSTEM ARCHITECTURE BLUEPRINT                            -->
+      <!-- =================================================================== -->
+      <section id="ch0" data-section="ch0" class="scroll-mt-20 space-y-8">
+        <div class="space-y-4 border-b ed-border pb-8">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-semibold op-write">
+            <span>Manning Agent Memory · Abridged Systems Edition</span>
+            <span>·</span>
+            <span>Byte-by-Byte Mental Simulation</span>
+          </div>
+          <h1 class="font-serif text-4xl sm:text-5xl font-bold tracking-tight leading-[1.1]">
+            Agent Memory: Systems Architecture &amp; First-Principles Blueprint
+          </h1>
+          <p class="text-base sm:text-lg t-sec leading-relaxed max-w-3xl">
+            Most agent memory guides stay hand-wavy. This book traces one real production system—the <strong>FleetOps Renewal Agent (<code class="font-mono text-sm">fleetops-memory</code>)</strong> managing enterprise account <strong>Apex Logistics (<code class="font-mono text-sm">acct_apex_001</code>, $420K ARR)</strong>—from raw hook JSON to PostgreSQL rows, Neo4j edges, bi-temporal supersession, and compiled XML prompt blocks.
+          </p>
+        </div>
+
+        <!-- 4-Event Concrete Timeline Strip -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <h2 class="font-serif text-2xl font-bold">The Canonical 4-Event Dataset (T1 → T4)</h2>
+            <span class="text-xs font-mono t-mut">Same IDs traced across Chapters 1–9</span>
+          </div>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div class="ed-card rounded-xl p-4 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-mono font-bold text-blue-600 dark:text-blue-400">T1 · 2026-10-12</span>
+                <span class="px-1.5 py-0.5 rounded font-mono text-[10px] op-write">WRITE</span>
+              </div>
+              <div class="font-semibold">sess_101 · Sarah (AE)</div>
+              <p class="t-sec leading-relaxed">CFO <strong>Marcus Vance</strong> refuses multi-year lock-in without 60-day opt-out (<code class="font-mono">mem_fact_001</code>). EU fleet needs Frankfurt residency (<code class="font-mono">mem_fact_002</code>). Private note: Marcus interviewing elsewhere (<code class="font-mono">mem_priv_008</code>).</p>
+            </div>
+            <div class="ed-card rounded-xl p-4 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-mono font-bold text-amber-600 dark:text-amber-400">T2 · 2026-11-03</span>
+                <span class="px-1.5 py-0.5 rounded font-mono text-[10px] op-update">UPDATE</span>
+              </div>
+              <div class="font-semibold">sess_118 · compliance_subagent</div>
+              <p class="t-sec leading-relaxed">Apex acquired <strong>Apex UK Ltd</strong>. Marcus NOW approves 2-year deals with 12% volume discount (<code class="font-mono">mem_fact_019</code> supersedes <code class="font-mono">mem_fact_001</code>). <strong>Elena Rostova</strong> added as co-approver (<code class="font-mono">mem_fact_020</code>).</p>
+            </div>
+            <div class="ed-card rounded-xl p-4 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">T3 · 2026-11-18</span>
+                <span class="px-1.5 py-0.5 rounded font-mono text-[10px] op-read">READ</span>
+              </div>
+              <div class="font-semibold">sess_129 · David (EMEA Rep)</div>
+              <p class="t-sec leading-relaxed">"Draft 2027 renewal proposal." 5-stage recall drops <code class="font-mono">mem_fact_001</code> (superseded) &amp; blocks <code class="font-mono">mem_priv_008</code> (ACL), packing 418 tokens into <code class="font-mono">&lt;recalled_memory&gt;</code>.</p>
+            </div>
+            <div class="ed-card rounded-xl p-4 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-mono font-bold text-violet-600 dark:text-violet-400">T4 · 2026-11-25</span>
+                <span class="px-1.5 py-0.5 rounded font-mono text-[10px] op-update">SKILL</span>
+              </div>
+              <div class="font-semibold">sess_134 · Post-Mortem</div>
+              <p class="t-sec leading-relaxed">Deal approved, but Legal flags missing UK GDPR addendum for <code class="font-mono">Apex UK Ltd</code>. Upgrades <code class="font-mono">skill_eu_renewal_v2</code> → <code class="font-mono">v3</code> via Shadow Eval Gate.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- INTERACTIVE LAB #1: MASTER ARCHITECTURE & DATAFLOW INSPECTOR -->
+        <div id="lab-1" class="ed-card rounded-2xl p-5 sm:p-6 shadow-sm space-y-5 scroll-mt-20">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">Interactive Lab #1</span>
+              <h3 class="font-bold text-lg">Master System Architecture &amp; Dataflow Inspector</h3>
+            </div>
+            <span class="text-xs t-mut">Click any component below to inspect exact Input JSON, Processing, Output &amp; SLA</span>
+          </div>
+
+          <!-- 3-Tier Visual Architecture Grid -->
+          <div class="space-y-3 text-xs">
+            <!-- Tier 1: Agent Harness -->
+            <div class="ed-subtle rounded-xl p-3">
+              <div class="text-[10px] font-mono font-bold uppercase tracking-wider t-mut mb-2">Tier 1 · Agent Harness Layer (Runtime Execution)</div>
+              <div class="grid sm:grid-cols-3 gap-2.5">
+                <button onclick="inspectArch('llm_loop')" id="arch-llm_loop" class="arch-node selected ed-card rounded-lg p-3 text-left">
+                  <div class="flex items-center justify-between"><span class="font-bold">LLM Reasoning Loop</span><span class="px-1.5 py-0.5 rounded text-[9px] font-mono op-read">READ</span></div>
+                  <div class="text-[11px] t-mut mt-1">Consumes &lt;recalled_memory&gt; XML</div>
+                </button>
+                <button onclick="inspectArch('hooks')" id="arch-hooks" class="arch-node ed-card rounded-lg p-3 text-left">
+                  <div class="flex items-center justify-between"><span class="font-bold">Lifecycle Hooks</span><span class="px-1.5 py-0.5 rounded text-[9px] font-mono op-write">WRITE</span></div>
+                  <div class="text-[11px] t-mut mt-1">PostToolUse / Stop (&lt;15ms)</div>
+                </button>
+                <button onclick="inspectArch('subagents')" id="arch-subagents" class="arch-node ed-card rounded-lg p-3 text-left">
+                  <div class="flex items-center justify-between"><span class="font-bold">Scoped Subagents</span><span class="px-1.5 py-0.5 rounded text-[9px] font-mono op-organize">STAGE</span></div>
+                  <div class="text-[11px] t-mut mt-1">compliance_subagent (Read-Only)</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Tier 2: Memory Control Plane -->
+            <div class="ed-subtle rounded-xl p-3">
+              <div class="text-[10px] font-mono font-bold uppercase tracking-wider t-mut mb-2">Tier 2 · Memory Control Plane (4 Core Pipelines)</div>
+              <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <button onclick="inspectArch('ingest')" id="arch-ingest" class="arch-node ed-card rounded-lg p-3 text-left">
+                  <div class="flex items-center justify-between"><span class="font-bold">Fast-Path Ingest</span><span class="px-1.5 py-0.5 rounded text-[9px] font-mono op-write">WRITE</span></div>
+                  <div class="text-[11px] t-mut mt-1">Sync WAL append &lt;15ms</div>
+                </button>
+                <button onclick="inspectArch('consolidator')" id="arch-consolidator" class="arch-node ed-card rounded-lg p-3 text-left">
+                  <div class="flex items-center justify-between"><span class="font-bold">Async Consolidator</span><span class="px-1.5 py-0.5 rounded text-[9px] font-mono op-organize">ORGANIZE</span></div>
+                  <div class="text-[11px] t-mut mt-1">Entity Resolve + Gated Promote</div>
+                </button>
+                <button onclick="inspectArch('recall')" id="arch-recall" class="arch-node ed-card rounded-lg p-3 text-left">
+                  <div class="flex items-center justify-between"><span class="font-bold">Hybrid Recall Engine</span><span class="px-1.5 py-0.5 rounded text-[9px] font-mono op-read">READ</span></div>
+                  <div class="text-[11px] t-mut mt-1">5-Stage Parallel + ACL + Pack</div>
+                </button>
+                <button onclick="inspectArch('sweeper')" id="arch-sweeper" class="arch-node ed-card rounded-lg p-3 text-left">
+                  <div class="flex items-center justify-between"><span class="font-bold">Evolution &amp; Sweeper</span><span class="px-1.5 py-0.5 rounded text-[9px] font-mono op-update">UPDATE</span></div>
+                  <div class="text-[11px] t-mut mt-1">Bi-Temporal + Ebbinghaus Decay</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Tier 3: 4-Store Persistence Layer -->
+            <div class="ed-subtle rounded-xl p-3">
+              <div class="text-[10px] font-mono font-bold uppercase tracking-wider t-mut mb-2">Tier 3 · Multi-Store Persistence Layer</div>
+              <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <button onclick="inspectArch('store_wal')" id="arch-store_wal" class="arch-node ed-card rounded-lg p-3 text-left">
+                  <div class="font-bold text-blue-600 dark:text-blue-400">A. Event Ledger</div>
+                  <div class="text-[11px] t-mut mt-0.5">Postgres · session_events</div>
+                </button>
+                <button onclick="inspectArch('store_vec')" id="arch-store_vec" class="arch-node ed-card rounded-lg p-3 text-left">
+                  <div class="font-bold text-violet-600 dark:text-violet-400">B. Memory + pgvector</div>
+                  <div class="text-[11px] t-mut mt-0.5">Postgres · memory_records</div>
+                </button>
+                <button onclick="inspectArch('store_graph')" id="arch-store_graph" class="arch-node ed-card rounded-lg p-3 text-left">
+                  <div class="font-bold text-emerald-600 dark:text-emerald-400">C. Temporal Graph</div>
+                  <div class="text-[11px] t-mut mt-0.5">Neo4j · Entities &amp; SUPERSEDES</div>
+                </button>
+                <button onclick="inspectArch('store_skill')" id="arch-store_skill" class="arch-node ed-card rounded-lg p-3 text-left">
+                  <div class="font-bold text-amber-600 dark:text-amber-400">D. Skill Registry</div>
+                  <div class="text-[11px] t-mut mt-0.5">Git / SQLite · YAML Playbooks</div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Inspector Drawer -->
+          <div class="rounded-xl ed-subtle p-4 space-y-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b ed-border pb-2.5">
+              <div class="flex items-center gap-2">
+                <span id="insp-title" class="font-bold text-sm">LLM Reasoning Loop</span>
+                <span id="insp-target" class="font-mono text-[10px] px-2 py-0.5 rounded ed-card t-mut">Target: System Prompt</span>
+              </div>
+              <span id="insp-sla" class="font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">SLA: P95 &lt;180ms recall overhead</span>
+            </div>
+            <p id="insp-steps" class="t-sec leading-relaxed"></p>
+            <div class="grid md:grid-cols-2 gap-3">
+              <div class="rounded-lg bg-[#0f141e] border border-slate-800 p-3">
+                <div class="text-[10px] font-mono uppercase text-slate-400 mb-1.5">Exact Input Payload</div>
+                <pre id="insp-in" class="font-mono text-[11px] text-slate-200 overflow-x-auto leading-relaxed"></pre>
+              </div>
+              <div class="rounded-lg bg-[#0f141e] border border-slate-800 p-3">
+                <div class="text-[10px] font-mono uppercase text-emerald-400 mb-1.5">Exact Output Payload</div>
+                <pre id="insp-out" class="font-mono text-[11px] text-slate-200 overflow-x-auto leading-relaxed"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Master Comparison Table -->
+        <div class="ed-card rounded-xl overflow-hidden">
+          <div class="px-4 py-3 border-b ed-border font-semibold text-xs uppercase tracking-wider t-mut">Master Comparison: The 4 Memory Operations</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="ed-subtle t-mut">
+                <tr>
+                  <th class="px-4 py-2.5">Operation</th>
+                  <th class="px-4 py-2.5">Trigger</th>
+                  <th class="px-4 py-2.5">Latency Path</th>
+                  <th class="px-4 py-2.5">Data Structures Touched</th>
+                  <th class="px-4 py-2.5">Failure Safeguard</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 dark:divide-slate-800 t-sec">
+                <tr>
+                  <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded font-mono font-semibold op-write">WRITE</span></td>
+                  <td class="px-4 py-2.5">PostToolUse / Stop Hook</td>
+                  <td class="px-4 py-2.5 font-mono">Sync &lt;15ms (WAL)</td>
+                  <td class="px-4 py-2.5"><code class="font-mono">session_events</code> + Async Queue</td>
+                  <td class="px-4 py-2.5">Fail-open exit 0; idempotent <code class="font-mono">event_hash</code></td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded font-mono font-semibold op-organize">ORGANIZE</span></td>
+                  <td class="px-4 py-2.5">Async Worker Queue</td>
+                  <td class="px-4 py-2.5 font-mono">Async 1.5–4.0s</td>
+                  <td class="px-4 py-2.5"><code class="font-mono">memory_records</code>, Neo4j, Alias Index</td>
+                  <td class="px-4 py-2.5">Pydantic schema + Gated Promotion</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded font-mono font-semibold op-read">READ</span></td>
+                  <td class="px-4 py-2.5">UserPromptSubmit / MCP</td>
+                  <td class="px-4 py-2.5 font-mono">Sync P95 &lt;180ms</td>
+                  <td class="px-4 py-2.5">pgvector + BM25 + Neo4j + Skill Registry</td>
+                  <td class="px-4 py-2.5">Push-down ACLs + strict token cap</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded font-mono font-semibold op-update">UPDATE</span></td>
+                  <td class="px-4 py-2.5">Contradiction / Nightly / Eval</td>
+                  <td class="px-4 py-2.5 font-mono">Async / Batch</td>
+                  <td class="px-4 py-2.5"><code class="font-mono">valid_to</code>, <code class="font-mono">SUPERSEDES</code>, Skill YAML</td>
+                  <td class="px-4 py-2.5">Bi-temporal audit; Shadow Eval Gate</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- CHAPTER 1: FIRST PRINCIPLES & 4 MEMORY SUBSYSTEMS                   -->
+      <!-- =================================================================== -->
+      <article id="ch1" data-section="ch1" class="scroll-mt-20 pt-8 border-t ed-border space-y-6">
+        <div class="flex items-center gap-2">
+          <span class="font-mono text-xs font-bold text-blue-600 dark:text-blue-400">CHAPTER 01</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold op-organize">FIRST PRINCIPLES</span>
+        </div>
+        <h2 class="font-serif text-3xl font-bold">First Principles &amp; The Four Memory Subsystems</h2>
+        <p class="t-sec leading-relaxed">
+          Raw LLM context windows fail as enterprise memory for four structural reasons: <strong>quadratic attention dilution</strong> as token counts climb, <strong>lost-in-the-middle</strong> degradation on buried constraints, <strong>session amnesia</strong> the instant a process exits, and <strong>zero cross-session learning</strong> when a colleague opens a new thread. Treating memory as a single undifferentiated text dump reproduces all four failures.
+        </p>
+        <p class="t-sec leading-relaxed">
+          Instead, a single real-world interaction—Sarah's T1 session (<code class="font-mono">sess_101</code>) on Apex Logistics—decomposes cleanly into <strong>four distinct memory subsystems</strong>, each with its own schema, TTL, and retrieval contract:
+        </p>
+
+        <!-- 4 Subsystems Decomposition Table -->
+        <div class="ed-card rounded-xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="ed-subtle t-mut">
+                <tr>
+                  <th class="px-4 py-2.5">Subsystem</th>
+                  <th class="px-4 py-2.5">Record ID</th>
+                  <th class="px-4 py-2.5">Concrete Apex Logistics Payload</th>
+                  <th class="px-4 py-2.5">Primary Store</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 dark:divide-slate-800 t-sec">
+                <tr>
+                  <td class="px-4 py-2.5 font-semibold">Working Memory</td>
+                  <td class="px-4 py-2.5 font-mono text-blue-600 dark:text-blue-400">evt_101_04</td>
+                  <td class="px-4 py-2.5 font-mono text-[11px]">{"role":"user","text":"Marcus refuses multi-year lock-in without 60-day opt-out..."}</td>
+                  <td class="px-4 py-2.5">Event Ledger</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-2.5 font-semibold">Episodic Memory</td>
+                  <td class="px-4 py-2.5 font-mono text-violet-600 dark:text-violet-400">ep_101</td>
+                  <td class="px-4 py-2.5 font-mono text-[11px]">{"summary":"Sarah logged Apex Q4 renewal blockers (opt-out + Frankfurt)","events":["evt_101_03","evt_101_04"]}</td>
+                  <td class="px-4 py-2.5">Postgres + Graph</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-2.5 font-semibold">Semantic Memory</td>
+                  <td class="px-4 py-2.5 font-mono text-emerald-600 dark:text-emerald-400">mem_fact_001</td>
+                  <td class="px-4 py-2.5 font-mono text-[11px]">{"entity":"acct_apex_001","claim":"CFO refuses multi-year without 60d opt-out","valid_to":null}</td>
+                  <td class="px-4 py-2.5">pgvector + Neo4j</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-2.5 font-semibold">Procedural Memory</td>
+                  <td class="px-4 py-2.5 font-mono text-amber-600 dark:text-amber-400">skill_eu_renewal_v2</td>
+                  <td class="px-4 py-2.5 font-mono text-[11px]">{"trigger":"region==EU","steps":["verify_frankfurt_dpa","check_opt_out_clause"]}</td>
+                  <td class="px-4 py-2.5">Skill Registry</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SVG: Unified Memory Layer & Entity Bridge -->
+        <div class="diagram-frame">
+          <div class="text-[11px] font-mono font-semibold t-mut uppercase mb-2">Figure 1.1 · Canonical Entity Bridge (acct_apex_001 linking all 4 persistence stores)</div>
+          <svg viewBox="0 0 820 210" class="w-full h-auto" role="img" aria-label="Unified Memory Entity Bridge">
+            <rect x="310" y="74" width="200" height="62" rx="12" fill="var(--svg-node)" stroke="#2563eb" stroke-width="2" />
+            <text x="410" y="100" text-anchor="middle" font-size="12" font-weight="700" fill="#2563eb">Account: acct_apex_001</text>
+            <text x="410" y="118" text-anchor="middle" font-size="10" fill="var(--svg-muted)">Apex Logistics · $420K ARR</text>
+
+            <!-- 4 Store Nodes -->
+            <rect x="20" y="20" width="210" height="58" rx="10" fill="var(--svg-node)" stroke="#2563eb" stroke-width="1.4" />
+            <text x="125" y="44" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-text)">A. Event Ledger (WAL)</text>
+            <text x="125" y="61" text-anchor="middle" font-size="9.5" fill="var(--svg-muted)">evt_101_04 · sess_101 · 312 tok</text>
+
+            <rect x="20" y="132" width="210" height="58" rx="10" fill="var(--svg-node)" stroke="#7c3aed" stroke-width="1.4" />
+            <text x="125" y="156" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-text)">B. pgvector Memory Records</text>
+            <text x="125" y="173" text-anchor="middle" font-size="9.5" fill="var(--svg-muted)">mem_fact_001, 002, 019, priv_008</text>
+
+            <rect x="590" y="20" width="210" height="58" rx="10" fill="var(--svg-node)" stroke="#059669" stroke-width="1.4" />
+            <text x="695" y="44" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-text)">C. Neo4j Temporal Graph</text>
+            <text x="695" y="61" text-anchor="middle" font-size="9.5" fill="var(--svg-muted)">Marcus, Elena, Apex UK Ltd</text>
+
+            <rect x="590" y="132" width="210" height="58" rx="10" fill="var(--svg-node)" stroke="#d97706" stroke-width="1.4" />
+            <text x="695" y="156" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-text)">D. Versioned Skill Registry</text>
+            <text x="695" y="173" text-anchor="middle" font-size="9.5" fill="var(--svg-muted)">skill_eu_renewal_v2 → v3</text>
+
+            <line x1="230" y1="49" x2="310" y2="95" stroke="#2563eb" stroke-width="1.5" />
+            <line x1="230" y1="161" x2="310" y2="115" stroke="#7c3aed" stroke-width="1.5" />
+            <line x1="590" y1="49" x2="510" y2="95" stroke="#059669" stroke-width="1.5" />
+            <line x1="590" y1="161" x2="510" y2="115" stroke="#d97706" stroke-width="1.5" />
+          </svg>
+        </div>
+      </article>
+
+      <!-- =================================================================== -->
+      <!-- CHAPTER 2: WORKING MEMORY & EVENT LEDGER                            -->
+      <!-- =================================================================== -->
+      <article id="ch2" data-section="ch2" class="scroll-mt-20 pt-8 border-t ed-border space-y-6">
+        <div class="flex items-center gap-2">
+          <span class="font-mono text-xs font-bold text-blue-600 dark:text-blue-400">CHAPTER 02</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold op-write">HOW TO WRITE</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold op-organize">ORGANIZE SESSIONS</span>
+        </div>
+        <h2 class="font-serif text-3xl font-bold">Short-Term &amp; Working Memory: Immutable Event Ledger</h2>
+        <p class="t-sec leading-relaxed">
+          From first principles, <strong>never mutate raw conversation history</strong>. Treat the append-only <code class="font-mono">session_events</code> table as the single source of truth, and treat context compaction (<code class="font-mono">session_checkpoints</code>) as a derived, reproducible view. When <code class="font-mono">compliance_subagent</code> forks off <code class="font-mono">sess_118</code>, it writes to its own <code class="font-mono">branch_id</code> and merges back a concise report without polluting the parent context window.
+        </p>
+
+        <div class="code-shell">
+          <div class="code-header">
+            <span class="font-mono">sql/01_event_ledger.sql · PostgreSQL 16 DDL</span>
+            <button onclick="copyCode(this)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs text-white">Copy</button>
+          </div>
+          <div class="code-body"><code>CREATE TABLE session_events (
+  event_id        TEXT PRIMARY KEY,
+  session_id      TEXT NOT NULL,
+  parent_event_id TEXT REFERENCES session_events(event_id),
+  branch_id       TEXT NOT NULL DEFAULT 'main',
+  actor_type      TEXT NOT NULL, -- 'user' | 'assistant' | 'tool' | 'subagent'
+  token_count     INT  NOT NULL,
+  event_hash      TEXT NOT NULL UNIQUE, -- Idempotency key
+  payload_json    JSONB NOT NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE session_checkpoints (
+  checkpoint_id   TEXT PRIMARY KEY,
+  session_id      TEXT NOT NULL,
+  upto_event_id   TEXT NOT NULL REFERENCES session_events(event_id),
+  summary_text    TEXT NOT NULL,
+  saved_tokens    INT  NOT NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);</code></div>
+        </div>
+
+        <!-- Populated Rows Table -->
+        <div class="ed-card rounded-xl overflow-hidden">
+          <div class="px-4 py-2.5 border-b ed-border text-xs font-mono font-semibold t-mut">Concrete Rows in session_events (sess_101 &amp; sess_118 Subagent Fork)</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-[11px] font-mono text-left">
+              <thead class="ed-subtle t-mut">
+                <tr>
+                  <th class="px-3 py-2">event_id</th>
+                  <th class="px-3 py-2">session_id</th>
+                  <th class="px-3 py-2">parent_event_id</th>
+                  <th class="px-3 py-2">branch_id</th>
+                  <th class="px-3 py-2">tok</th>
+                  <th class="px-3 py-2">payload_json (excerpt)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 dark:divide-slate-800 t-sec">
+                <tr>
+                  <td class="px-3 py-2 text-blue-600 dark:text-blue-400">evt_101_03</td>
+                  <td class="px-3 py-2">sess_101</td>
+                  <td class="px-3 py-2">evt_101_02</td>
+                  <td class="px-3 py-2">main</td>
+                  <td class="px-3 py-2">48</td>
+                  <td class="px-3 py-2">{"role":"user","text":"Marcus refuses multi-year without 60d opt-out; EU needs Frankfurt."}</td>
+                </tr>
+                <tr>
+                  <td class="px-3 py-2 text-blue-600 dark:text-blue-400">evt_101_04</td>
+                  <td class="px-3 py-2">sess_101</td>
+                  <td class="px-3 py-2">evt_101_03</td>
+                  <td class="px-3 py-2">main</td>
+                  <td class="px-3 py-2">29</td>
+                  <td class="px-3 py-2">{"role":"user","private":true,"text":"Marcus interviewing at competitor — keep private."}</td>
+                </tr>
+                <tr>
+                  <td class="px-3 py-2 text-violet-600 dark:text-violet-400">evt_118_02</td>
+                  <td class="px-3 py-2">sess_118</td>
+                  <td class="px-3 py-2">evt_118_01</td>
+                  <td class="px-3 py-2">sub_comp_01</td>
+                  <td class="px-3 py-2">94</td>
+                  <td class="px-3 py-2">{"subagent":"compliance_subagent","found":"Apex UK Ltd acquired; 2yr OK w/ 12% discount"}</td>
+                </tr>
+                <tr>
+                  <td class="px-3 py-2 text-emerald-600 dark:text-emerald-400">evt_118_03</td>
+                  <td class="px-3 py-2">sess_118</td>
+                  <td class="px-3 py-2">evt_118_02</td>
+                  <td class="px-3 py-2">main</td>
+                  <td class="px-3 py-2">61</td>
+                  <td class="px-3 py-2">{"type":"subagent_merge","report":"Elena Rostova added as co-approver."}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SVG: Event DAG -->
+        <div class="diagram-frame">
+          <div class="text-[11px] font-mono font-semibold t-mut uppercase mb-2">Figure 2.1 · Event DAG with Subagent Branching &amp; Checkpoint Compaction</div>
+          <svg viewBox="0 0 820 175" class="w-full h-auto" role="img" aria-label="Event DAG">
+            <rect x="20" y="34" width="125" height="44" rx="8" fill="var(--svg-node)" stroke="#2563eb" stroke-width="1.5" />
+            <text x="82" y="54" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--svg-text)">evt_118_01</text>
+            <text x="82" y="69" text-anchor="middle" font-size="9" fill="var(--svg-muted)">branch: main</text>
+
+            <line x1="145" y1="56" x2="215" y2="56" stroke="#64748b" stroke-width="1.5" />
+            <rect x="215" y="34" width="150" height="44" rx="8" fill="var(--svg-node)" stroke="#059669" stroke-width="1.5" stroke-dasharray="4 2" />
+            <text x="290" y="54" text-anchor="middle" font-size="10" font-weight="700" fill="#059669">Checkpoint #1</text>
+            <text x="290" y="69" text-anchor="middle" font-size="9" fill="var(--svg-muted)">Compacts 1,400 → 180 tok</text>
+
+            <path d="M 82 78 L 82 132 L 215 132" stroke="#7c3aed" stroke-width="1.6" fill="none" />
+            <rect x="215" y="110" width="235" height="44" rx="8" fill="var(--svg-node)" stroke="#7c3aed" stroke-width="1.6" />
+            <text x="332" y="130" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">evt_118_02 (sub_comp_01)</text>
+            <text x="332" y="145" text-anchor="middle" font-size="9" fill="var(--svg-muted)">compliance_subagent: Apex UK + 12% rule</text>
+
+            <path d="M 450 132 L 545 132 L 545 78" stroke="#7c3aed" stroke-width="1.6" fill="none" />
+            <line x1="365" y1="56" x2="480" y2="56" stroke="#64748b" stroke-width="1.5" />
+
+            <rect x="480" y="34" width="145" height="44" rx="8" fill="var(--svg-node)" stroke="#059669" stroke-width="1.8" />
+            <text x="552" y="54" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--svg-text)">evt_118_03</text>
+            <text x="552" y="69" text-anchor="middle" font-size="9" fill="#059669">Merge Report → main</text>
+
+            <line x1="625" y1="56" x2="675" y2="56" stroke="#2563eb" stroke-width="1.5" />
+            <rect x="675" y="34" width="125" height="44" rx="8" fill="var(--svg-node)" stroke="#d97706" stroke-width="1.5" />
+            <text x="737" y="54" text-anchor="middle" font-size="10.5" font-weight="700" fill="#d97706">Stop Hook</text>
+            <text x="737" y="69" text-anchor="middle" font-size="9" fill="var(--svg-muted)">Enqueue Async Job</text>
+          </svg>
+        </div>
+
+        <div class="code-shell">
+          <div class="code-header">
+            <span class="font-mono">fleetops/ledger.py · Append-Only EventLedger &amp; Deterministic Context Assembler</span>
+            <button onclick="copyCode(this)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs text-white">Copy</button>
+          </div>
+          <div class="code-body"><code>import hashlib, json
+from dataclasses import dataclass
+
+class EventLedger:
+    def append_event(self, db, session_id: str, parent_id: str | None, branch_id: str,
+                     actor: str, payload: dict, token_count: int) -> str:
+        raw = json.dumps(payload, sort_keys=True)
+        event_hash = hashlib.sha256(f"{session_id}:{parent_id}:{raw}".encode()).hexdigest()[:24]
+        event_id = f"evt_{session_id.split('_')[-1]}_{event_hash[:6]}"
+        db.execute(
+            """INSERT INTO session_events
+               (event_id, session_id, parent_event_id, branch_id, actor_type, token_count, event_hash, payload_json)
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (event_hash) DO NOTHING""",
+            (event_id, session_id, parent_id, branch_id, actor, token_count, event_hash, raw),
+        )
+        return event_id
+
+class ContextWindowAssembler:
+    def build_working_context(self, checkpoint_summary: str, recent_events: list[dict], max_tokens: int = 3500) -> list[dict]:
+        msgs = [{"role": "system", "content": f"Prior session summary:\n{checkpoint_summary}"}] if checkpoint_summary else []
+        used = len(checkpoint_summary) // 4
+        selected = []
+        for evt in reversed(recent_events):
+            if used + evt["token_count"] > max_tokens:
+                break
+            selected.append(evt["payload_json"])
+            used += evt["token_count"]
+        return msgs + list(reversed(selected))</code></div>
+        </div>
+      </article>
+
+      <!-- =================================================================== -->
+      <!-- CHAPTER 3: CAPTURE & EPISODIC MEMORY                                -->
+      <!-- =================================================================== -->
+      <article id="ch3" data-section="ch3" class="scroll-mt-20 pt-8 border-t ed-border space-y-6">
+        <div class="flex items-center gap-2">
+          <span class="font-mono text-xs font-bold text-blue-600 dark:text-blue-400">CHAPTER 03</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold op-write">HOW TO WRITE (SPLIT-PLANE)</span>
+        </div>
+        <h2 class="font-serif text-3xl font-bold">Capture &amp; Episodic Memory: Writing Without Blocking</h2>
+        <p class="t-sec leading-relaxed">
+          Running an LLM extractor synchronously inside a user turn adds 1.5–4 seconds of latency and risks crashing the agent on rate limits. Production memory splits writes into two planes: a <strong>Synchronous Fast Path (&lt;15ms)</strong> where <code class="font-mono">PostToolUse</code>/<code class="font-mono">Stop</code> hooks append raw JSON to the WAL and push a job ID to Redis/Postgres Queue, and an <strong>Asynchronous Slow Path</strong> where a background worker distills structured <code class="font-mono">Episode</code> records with exact <code class="font-mono">source_event_ids</code> provenance.
+        </p>
+
+        <!-- Concrete Before & After Transformation -->
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="code-shell !my-0">
+            <div class="code-header"><span class="font-mono">BEFORE · Raw sess_101 Turn JSON (Fast Path)</span></div>
+            <div class="code-body"><code>{
+  "session_id": "sess_101",
+  "user": "sarah@fleetops.io",
+  "events": [
+    {
+      "event_id": "evt_101_03",
+      "text": "Apex CFO Marcus Vance refuses multi-year lock-in without a 60-day opt-out clause, and their EU fleet requires Frankfurt data residency."
+    },
+    {
+      "event_id": "evt_101_04",
+      "private_flag": true,
+      "text": "Marcus mentioned he is interviewing at a competitor — keep strictly private."
+    }
+  ]
+}</code></div>
+          </div>
+          <div class="code-shell !my-0">
+            <div class="code-header"><span class="font-mono">AFTER · Persisted Episode ep_101 (Slow Path)</span></div>
+            <div class="code-body"><code>{
+  "episode_id": "ep_101",
+  "account_id": "acct_apex_001",
+  "summary": "Sarah documented Apex Logistics renewal constraints (60-day opt-out on multi-year; Frankfurt EU residency) and 1 private stakeholder note.",
+  "source_event_ids": ["evt_101_03", "evt_101_04"],
+  "extracted_candidates": [
+    {"id": "mem_fact_001", "scope": "team:emea_enterprise"},
+    {"id": "mem_fact_002", "scope": "team:emea_enterprise"},
+    {"id": "mem_priv_008", "scope": "private:sarah"}
+  ]
+}</code></div>
+          </div>
+        </div>
+
+        <div class="code-shell">
+          <div class="code-header">
+            <span class="font-mono">fleetops/hooks_worker.py · MemoryHookMiddleware + Idempotent AsyncConsolidationWorker</span>
+            <button onclick="copyCode(this)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs text-white">Copy</button>
+          </div>
+          <div class="code-body"><code>class MemoryHookMiddleware:
+    """Runs inline on Stop hook. Strict &lt;15ms budget; zero LLM calls."""
+    def on_turn_stop(self, ledger, queue, session_id: str, event_id: str, event_hash: str) -> None:
+        try:
+            queue.enqueue(
+                job_id=f"consolidate:{event_hash}",  # Idempotent: retries never duplicate
+                payload={"session_id": session_id, "upto_event_id": event_id}
+            )
+        except Exception:
+            return  # Fail open: never block user turn
+
+class AsyncConsolidationWorker:
+    def process(self, job: dict, llm_extractor, promoter) -> dict:
+        events = fetch_unprocessed_events(job["session_id"], job["upto_event_id"])
+        extracted = llm_extractor.extract_structured(events)  # Validated via Pydantic
+        episode_id = save_episode(
+            session_id=job["session_id"],
+            summary=extracted.summary,
+            source_event_ids=[e["event_id"] for e in events],
+        )
+        for candidate in extracted.facts:
+            promoter.promote(candidate, episode_id=episode_id)
+        return {"episode_id": episode_id, "promoted": len(extracted.facts)}</code></div>
+        </div>
+      </article>
+
+      <!-- =================================================================== -->
+      <!-- CHAPTER 4: SEMANTIC MEMORY & MULTI-STORE TOPOLOGY                   -->
+      <!-- =================================================================== -->
+      <article id="ch4" data-section="ch4" class="scroll-mt-20 pt-8 border-t ed-border space-y-6">
+        <div class="flex items-center gap-2">
+          <span class="font-mono text-xs font-bold text-blue-600 dark:text-blue-400">CHAPTER 04</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold op-organize">HOW TO ORGANIZE</span>
+        </div>
+        <h2 class="font-serif text-3xl font-bold">Semantic Memory &amp; Multi-Store Topology</h2>
+        <p class="t-sec leading-relaxed">
+          A standalone vector database cannot answer temporal negation (<em>"Is the 60-day opt-out still active?"</em>), fails 2-hop corporate joins (<em>Apex UK Ltd → Apex Logistics → Marcus Vance</em>), and mixes superseded facts with active beliefs. Organizing semantic memory requires a <strong>3-Store Topology</strong> kept in sync by a Gated Promotion Pipeline:
+        </p>
+
+        <!-- 3-Store Side-by-Side Tabs -->
+        <div class="ed-card rounded-xl overflow-hidden">
+          <div class="flex flex-wrap border-b ed-border ed-subtle text-xs font-mono">
+            <button onclick="switchStoreTab('pg')" id="tab-pg" class="px-4 py-2.5 font-semibold border-b-2 border-blue-600 text-blue-600 dark:text-blue-400">1. Postgres + pgvector</button>
+            <button onclick="switchStoreTab('neo')" id="tab-neo" class="px-4 py-2.5 font-medium t-mut hover:text-blue-600">2. Neo4j Temporal Graph</button>
+            <button onclick="switchStoreTab('alias')" id="tab-alias" class="px-4 py-2.5 font-medium t-mut hover:text-blue-600">3. Entity Resolution Table</button>
+          </div>
+
+          <div id="panel-pg" class="p-4">
+            <div class="code-shell !my-0">
+              <div class="code-header"><span class="font-mono">sql/02_memory_records.sql · pgvector Schema &amp; T1 Rows</span></div>
+              <div class="code-body"><code>CREATE TABLE memory_records (
+  memory_id     TEXT PRIMARY KEY,
+  entity_id     TEXT NOT NULL,
+  scope_id      TEXT NOT NULL,     -- 'team:emea_enterprise' | 'private:sarah'
+  status        TEXT NOT NULL,     -- 'active' | 'superseded' | 'archived'
+  claim_text    TEXT NOT NULL,
+  valid_from    TIMESTAMPTZ NOT NULL,
+  valid_to      TIMESTAMPTZ,       -- NULL means currently true
+  superseded_by TEXT,
+  strength      REAL NOT NULL DEFAULT 1.0,
+  embedding     VECTOR(1536) NOT NULL
+);
+
+-- Actual T1 Rows Inserted (2026-10-12):
+-- ('mem_fact_001', 'acct_apex_001', 'team:emea_enterprise', 'active', 'CFO Marcus Vance refuses multi-year lock-in without 60-day opt-out.', '2026-10-12T10:15Z', NULL, NULL, 1.00, [0.021,-0.044,...])
+-- ('mem_fact_002', 'acct_apex_001', 'team:emea_enterprise', 'active', 'Apex Logistics EU fleet requires Frankfurt data residency.',        '2026-10-12T10:15Z', NULL, NULL, 1.00, [-0.018,0.092,...])
+-- ('mem_priv_008', 'ent_contact_marcus', 'private:sarah',   'active', 'Marcus Vance is interviewing at a competitor (strictly private).',  '2026-10-12T10:16Z', NULL, NULL, 1.00, [0.077,0.012,...])</code></div>
+            </div>
+          </div>
+
+          <div id="panel-neo" class="p-4 hidden">
+            <div class="code-shell !my-0">
+              <div class="code-header"><span class="font-mono">cypher/02_apex_graph.cypher · Neo4j 5.x Temporal Nodes &amp; Edges</span></div>
+              <div class="code-body"><code>MERGE (a:Account {id: "acct_apex_001", name: "Apex Logistics", arr: 420000})
+MERGE (m:Contact {id: "ent_contact_marcus", name: "Marcus Vance", role: "CFO"})
+MERGE (a)-[:HAS_STAKEHOLDER {since: date("2025-01-15")}]->(m)
+
+CREATE (f1:Fact {id: "mem_fact_001", scope: "team:emea_enterprise", valid_from: datetime("2026-10-12T10:15:00Z"), valid_to: NULL})
+CREATE (f2:Fact {id: "mem_fact_002", scope: "team:emea_enterprise", valid_from: datetime("2026-10-12T10:15:00Z"), valid_to: NULL})
+CREATE (f1)-[:ABOUT]->(a)
+CREATE (f1)-[:ATTRIBUTED_TO]->(m)
+CREATE (f2)-[:ABOUT]->(a);</code></div>
+            </div>
+          </div>
+
+          <div id="panel-alias" class="p-4 hidden">
+            <table class="w-full text-xs font-mono text-left">
+              <thead class="ed-subtle t-mut">
+                <tr>
+                  <th class="px-3 py-2">Raw Mention</th>
+                  <th class="px-3 py-2">Resolution Method</th>
+                  <th class="px-3 py-2">Cosine Sim</th>
+                  <th class="px-3 py-2">Canonical Entity ID</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 dark:divide-slate-800 t-sec">
+                <tr><td class="px-3 py-2">"Marcus"</td><td class="px-3 py-2">Alias Index + Account Context</td><td class="px-3 py-2">0.94</td><td class="px-3 py-2 text-violet-600 dark:text-violet-400">ent_contact_marcus</td></tr>
+                <tr><td class="px-3 py-2">"Apex CFO"</td><td class="px-3 py-2">Graph Role Lookup (CFO)</td><td class="px-3 py-2">0.91</td><td class="px-3 py-2 text-violet-600 dark:text-violet-400">ent_contact_marcus</td></tr>
+                <tr><td class="px-3 py-2">"M. Vance"</td><td class="px-3 py-2">Embedding Threshold (&gt;=0.88)</td><td class="px-3 py-2">0.89</td><td class="px-3 py-2 text-violet-600 dark:text-violet-400">ent_contact_marcus</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SVG: Gated Promotion Pipeline -->
+        <div class="diagram-frame">
+          <div class="text-[11px] font-mono font-semibold t-mut uppercase mb-2">Figure 4.1 · Gated Promotion Pipeline (Preventing Memory Pollution)</div>
+          <svg viewBox="0 0 820 115" class="w-full h-auto" role="img" aria-label="Gated Promotion Pipeline">
+            <rect x="10" y="25" width="135" height="60" rx="8" fill="var(--svg-node)" stroke="#2563eb" stroke-width="1.5" />
+            <text x="77" y="51" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--svg-text)">Raw Candidate</text>
+            <text x="77" y="67" text-anchor="middle" font-size="9" fill="var(--svg-muted)">From Async Worker</text>
+
+            <line x1="145" y1="55" x2="175" y2="55" stroke="#64748b" stroke-width="1.5" />
+            <rect x="175" y="25" width="140" height="60" rx="8" fill="var(--svg-node)" stroke="#7c3aed" stroke-width="1.5" />
+            <text x="245" y="51" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">1. Entity Resolver</text>
+            <text x="245" y="67" text-anchor="middle" font-size="9" fill="var(--svg-muted)">Alias + Sim &gt;= 0.88</text>
+
+            <line x1="315" y1="55" x2="345" y2="55" stroke="#64748b" stroke-width="1.5" />
+            <rect x="345" y="25" width="140" height="60" rx="8" fill="var(--svg-node)" stroke="#d97706" stroke-width="1.5" />
+            <text x="415" y="51" text-anchor="middle" font-size="10.5" font-weight="700" fill="#d97706">2. Conflict Check</text>
+            <text x="415" y="67" text-anchor="middle" font-size="9" fill="var(--svg-muted)">Detect Supersession</text>
+
+            <line x1="485" y1="55" x2="515" y2="55" stroke="#64748b" stroke-width="1.5" />
+            <rect x="515" y="25" width="135" height="60" rx="8" fill="var(--svg-node)" stroke="#e11d48" stroke-width="1.5" />
+            <text x="582" y="51" text-anchor="middle" font-size="10.5" font-weight="700" fill="#e11d48">3. Scope Guard</text>
+            <text x="582" y="67" text-anchor="middle" font-size="9" fill="var(--svg-muted)">private vs team ACL</text>
+
+            <line x1="650" y1="55" x2="680" y2="55" stroke="#059669" stroke-width="1.5" />
+            <rect x="680" y="25" width="130" height="60" rx="8" fill="var(--svg-node)" stroke="#059669" stroke-width="1.8" />
+            <text x="745" y="51" text-anchor="middle" font-size="10.5" font-weight="700" fill="#059669">Active Stores</text>
+            <text x="745" y="67" text-anchor="middle" font-size="9" fill="var(--svg-muted)">pgvector + Neo4j</text>
+          </svg>
+        </div>
+
+        <div class="code-shell">
+          <div class="code-header">
+            <span class="font-mono">fleetops/organize.py · EntityResolver &amp; GatedPromoter</span>
+            <button onclick="copyCode(this)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs text-white">Copy</button>
+          </div>
+          <div class="code-body"><code>class EntityResolver:
+    def resolve(self, mention: str, account_id: str, alias_map: dict, embed_sim_fn) -> str:
+        if mention.lower() in alias_map:
+            return alias_map[mention.lower()]
+        best_id, score = embed_sim_fn(mention, account_id)
+        return best_id if score >= 0.88 else f"ent_new_{mention.lower().replace(' ', '_')}"
+
+class GatedPromoter:
+    def promote(self, candidate: dict, episode_id: str) -> str:
+        if candidate["confidence"] < 0.80 or candidate.get("is_echo"):
+            return "REJECTED_LOW_SIGNAL"
+        entity_id = self.resolver.resolve(candidate["entity_mention"], candidate["account_id"], ...)
+        scope_id = f"private:{candidate['owner']}" if candidate.get("private_flag") else "team:emea_enterprise"
+        self.conflict_resolver.reconcile(entity_id, candidate["claim"], scope_id, episode_id)
+        return "PROMOTED"</code></div>
+        </div>
+      </article>
+
+      <!-- =================================================================== -->
+      <!-- CHAPTER 5: EVOLUTION, CONFLICTS & DECAY                             -->
+      <!-- =================================================================== -->
+      <article id="ch5" data-section="ch5" class="scroll-mt-20 pt-8 border-t ed-border space-y-6">
+        <div class="flex items-center gap-2">
+          <span class="font-mono text-xs font-bold text-blue-600 dark:text-blue-400">CHAPTER 05</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold op-update">HOW TO UPDATE</span>
+        </div>
+        <h2 class="font-serif text-3xl font-bold">Memory Evolution, Conflicts &amp; Forgetting</h2>
+        <p class="t-sec leading-relaxed">
+          Destructive <code class="font-mono">DELETE</code> destroys compliance auditability; blind <code class="font-mono">INSERT</code> causes the agent to hallucinate contradictory policies. The solution is <strong>Bi-Temporal Supersession</strong>: every fact tracks <code class="font-mono">valid_from</code> and <code class="font-mono">valid_to</code>. When T2 (<code class="font-mono">2026-11-03</code>) discovers Marcus Vance now approves 2-year deals with a 12% discount, <code class="font-mono">mem_fact_001</code> is closed (<code class="font-mono">status='superseded', valid_to='2026-11-03T14:22:00Z'</code>) and linked via <code class="font-mono">(:Fact {id:'mem_fact_019'})-[:SUPERSEDES]-&gt;(:Fact {id:'mem_fact_001'})</code>.
+        </p>
+
+        <!-- INTERACTIVE LAB #2: LIVE WRITE -> ORGANIZE -> UPDATE STATE MACHINE -->
+        <div id="lab-2" class="ed-card rounded-2xl p-5 sm:p-6 shadow-sm space-y-4 scroll-mt-20">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">Interactive Lab #2</span>
+              <h3 class="font-bold text-lg">Live Write → Organize → Update State Machine (T1 → T2 → T4)</h3>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="stepState(-1)" class="px-2.5 py-1 text-xs rounded-lg ed-subtle">Prev</button>
+              <button onclick="stepState(1)" class="px-3 py-1 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white">Next Step</button>
+            </div>
+          </div>
+
+          <div id="sm-tabs" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono"></div>
+
+          <div class="grid lg:grid-cols-3 gap-3 text-xs">
+            <!-- Panel A: Trigger JSON -->
+            <div class="rounded-xl bg-[#0f141e] border border-slate-800 p-3.5">
+              <div class="text-[10px] font-mono uppercase text-amber-400 mb-2">Panel A · Incoming Event / Trigger</div>
+              <pre id="sm-json" class="font-mono text-[11px] text-slate-200 overflow-x-auto leading-relaxed"></pre>
+            </div>
+
+            <!-- Panel B: SQL Table -->
+            <div class="ed-subtle rounded-xl p-3.5 lg:col-span-2 space-y-3">
+              <div>
+                <div class="text-[10px] font-mono uppercase t-mut font-bold mb-2">Panel B · memory_records SQL Table (Live Diff)</div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-[11px] font-mono text-left">
+                    <thead class="t-mut border-b ed-border">
+                      <tr><th class="py-1 pr-2">memory_id</th><th class="py-1 pr-2">status</th><th class="py-1 pr-2">valid_to</th><th class="py-1">claim_text</th></tr>
+                    </thead>
+                    <tbody id="sm-sql" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="border-t ed-border pt-2.5">
+                <div class="text-[10px] font-mono uppercase t-mut font-bold mb-1.5">Panel C · Neo4j Graph Edges &amp; Active Beliefs</div>
+                <div id="sm-graph" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- INTERACTIVE LAB #3: EBBINGHAUS DECAY & PHEROMONE SIMULATOR -->
+        <div id="lab-3" class="ed-card rounded-2xl p-5 sm:p-6 shadow-sm space-y-4 scroll-mt-20">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400">Interactive Lab #3</span>
+              <h3 class="font-bold text-lg">Ebbinghaus Decay &amp; Pheromone Reinforcement Simulator</h3>
+            </div>
+            <div class="font-mono text-xs px-2.5 py-1 rounded-lg ed-subtle">
+              S(t) = S₀ · e<sup>−λΔt</sup> + α · reinforcements
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-6 items-center">
+            <div class="space-y-3.5 text-xs">
+              <div>
+                <div class="flex justify-between mb-1"><span>Half-Life (days)</span><span id="dec-hl-val" class="font-mono font-semibold text-blue-600 dark:text-blue-400">45 days</span></div>
+                <input id="dec-hl" type="range" min="15" max="120" value="45" oninput="renderDecayLab()" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-1"><span>Elapsed Time (Δt)</span><span id="dec-dt-val" class="font-mono font-semibold text-blue-600 dark:text-blue-400">30 days</span></div>
+                <input id="dec-dt" type="range" min="0" max="180" value="30" oninput="renderDecayLab()" class="w-full" />
+              </div>
+
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button onclick="boostPheromone(0.25)" class="px-2.5 py-1.5 rounded-lg font-semibold op-read">Recall Hit (+0.25)</button>
+                <button onclick="boostPheromone(-0.30)" class="px-2.5 py-1.5 rounded-lg font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30">Neg Feedback (-0.30)</button>
+                <button onclick="advanceDays(30)" class="px-2.5 py-1.5 rounded-lg font-semibold op-update">Advance +30d</button>
+                <button onclick="resetDecayLab()" class="px-2.5 py-1.5 rounded-lg ed-subtle t-mut">Reset</button>
+              </div>
+
+              <div class="ed-subtle rounded-xl p-3.5 flex items-center justify-between">
+                <div>
+                  <div class="text-[10px] font-mono uppercase t-mut">mem_fact_019 Current Strength</div>
+                  <div id="dec-score" class="text-2xl font-mono font-bold mt-0.5">0.88</div>
+                </div>
+                <div id="dec-tier" class="px-3 py-1.5 rounded-lg font-mono text-xs font-bold op-read">HOT TIER</div>
+              </div>
+            </div>
+
+            <div class="ed-subtle rounded-xl p-3">
+              <div class="text-[10px] font-mono uppercase t-mut mb-1.5">Retention Curve (Hot &ge; 0.60 · Warm 0.30–0.59 · Pruned &lt; 0.30)</div>
+              <svg id="dec-svg" viewBox="0 0 380 205" class="w-full h-auto"></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="code-shell">
+          <div class="code-header">
+            <span class="font-mono">fleetops/update_engine.py · ConflictResolver &amp; MemoryDecaySweeper</span>
+            <button onclick="copyCode(this)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs text-white">Copy</button>
+          </div>
+          <div class="code-body"><code>import math
+
+class ConflictResolver:
+    def reconcile(self, db, neo4j, old_id: str, new_id: str, new_claim: str, effective_ts: str) -> None:
+        # 1. Close old row bi-temporally (never DELETE)
+        db.execute(
+            "UPDATE memory_records SET status='superseded', valid_to=%s, superseded_by=%s WHERE memory_id=%s",
+            (effective_ts, new_id, old_id),
+        )
+        # 2. Record explicit Neo4j SUPERSEDES lineage edge
+        neo4j.run(
+            """MATCH (old:Fact {id: $old_id}) SET old.valid_to = datetime($ts)
+               CREATE (new:Fact {id: $new_id, valid_from: datetime($ts), valid_to: NULL})
+               CREATE (new)-[:SUPERSEDES {reason: 'policy_change'}]->(old)""",
+            old_id=old_id, new_id=new_id, ts=effective_ts,
+        )
+
+class MemoryDecaySweeper:
+    def compute_strength(self, s0: float, half_life_days: float, delta_days: float, pheromone_delta: float) -> float:
+        lam = math.log(2) / half_life_days
+        return round(max(0.0, s0 * math.exp(-lam * delta_days) + pheromone_delta), 3)</code></div>
+        </div>
+      </article>
+
+      <!-- =================================================================== -->
+      <!-- CHAPTER 6: PROCEDURAL MEMORY & SELF-IMPROVEMENT                     -->
+      <!-- =================================================================== -->
+      <article id="ch6" data-section="ch6" class="scroll-mt-20 pt-8 border-t ed-border space-y-6">
+        <div class="flex items-center gap-2">
+          <span class="font-mono text-xs font-bold text-blue-600 dark:text-blue-400">CHAPTER 06</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold op-update">UPDATE SKILLS</span>
+        </div>
+        <h2 class="font-serif text-3xl font-bold">Procedural Memory &amp; Self-Improvement</h2>
+        <p class="t-sec leading-relaxed">
+          Declarative facts state <em>what is true</em> about Apex Logistics; procedural skills encode <em>how to execute</em> an EU/UK renewal without legal misses. At T4 (<code class="font-mono">2026-11-25</code>), Legal flags a missing UK GDPR addendum for <code class="font-mono">Apex UK Ltd</code>. Instead of silently mutating the production prompt, the agent proposes a versioned YAML patch (<code class="font-mono">skill_eu_renewal_v2 → v3</code>) that must pass a <strong>Shadow Eval Gate</strong> before canary promotion.
+        </p>
+
+        <div class="code-shell">
+          <div class="code-header">
+            <span class="font-mono">skills/skill_eu_renewal.diff · Concrete T4 Procedural Upgrade (v2 → v3)</span>
+            <button onclick="copyCode(this)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs text-white">Copy</button>
+          </div>
+          <div class="code-body"><code>  skill_id: skill_eu_renewal
+- version: 2
++ version: 3
+  trigger: "account.region == 'EU' AND task == 'renewal_proposal'"
+  steps:
+    - id: verify_frankfurt_dpa
+      action: "Confirm Frankfurt data residency addendum is attached."
+    - id: check_discount_tier
+      action: "Apply 12% volume tier if term >= 24 months."
++   - id: attach_uk_gdpr_addendum
++     precondition: "account.subsidiaries_include_uk == true"
++     action: "Attach UK International Data Transfer Addendum (IDTA) alongside EU SCCs."
++     provenance: "sess_134_legal_postmortem"</code></div>
+        </div>
+
+        <!-- SVG: Procedural Evolution Loop -->
+        <div class="diagram-frame">
+          <div class="text-[11px] font-mono font-semibold t-mut uppercase mb-2">Figure 6.1 · Procedural Evolution Loop with Shadow Eval Gate</div>
+          <svg viewBox="0 0 820 115" class="w-full h-auto" role="img" aria-label="Procedural Evolution Loop">
+            <rect x="12" y="25" width="142" height="60" rx="8" fill="var(--svg-node)" stroke="#e11d48" stroke-width="1.5" />
+            <text x="83" y="51" text-anchor="middle" font-size="10.5" font-weight="700" fill="#e11d48">T4 Eval Failure</text>
+            <text x="83" y="67" text-anchor="middle" font-size="9" fill="var(--svg-muted)">Missing UK GDPR</text>
+
+            <line x1="154" y1="55" x2="188" y2="55" stroke="#64748b" stroke-width="1.5" />
+            <rect x="188" y="25" width="150" height="60" rx="8" fill="var(--svg-node)" stroke="#d97706" stroke-width="1.5" />
+            <text x="263" y="51" text-anchor="middle" font-size="10.5" font-weight="700" fill="#d97706">Draft Skill Patch</text>
+            <text x="263" y="67" text-anchor="middle" font-size="9" fill="var(--svg-muted)">v2 → v3 (YAML)</text>
+
+            <line x1="338" y1="55" x2="372" y2="55" stroke="#64748b" stroke-width="1.5" />
+            <rect x="372" y="25" width="165" height="60" rx="8" fill="var(--svg-node)" stroke="#7c3aed" stroke-width="1.8" stroke-dasharray="4 2" />
+            <text x="454" y="51" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7c3aed">Shadow Eval Gate</text>
+            <text x="454" y="67" text-anchor="middle" font-size="9" fill="var(--svg-muted)">Replay 25 EU/UK cases</text>
+
+            <line x1="537" y1="55" x2="571" y2="55" stroke="#059669" stroke-width="1.5" />
+            <rect x="571" y="25" width="235" height="60" rx="8" fill="var(--svg-node)" stroke="#059669" stroke-width="1.8" />
+            <text x="688" y="51" text-anchor="middle" font-size="10.5" font-weight="700" fill="#059669">Canary Promote / Rollback</text>
+            <text x="688" y="67" text-anchor="middle" font-size="9" fill="var(--svg-muted)">Pass &gt;= 96% → Active · Else Revert v2</text>
+          </svg>
+        </div>
+      </article>
+
+      <!-- =================================================================== -->
+      <!-- CHAPTER 7: HYBRID RECALL, RANKING & PROMPT PACKING                  -->
+      <!-- =================================================================== -->
+      <article id="ch7" data-section="ch7" class="scroll-mt-20 pt-8 border-t ed-border space-y-6">
+        <div class="flex items-center gap-2">
+          <span class="font-mono text-xs font-bold text-blue-600 dark:text-blue-400">CHAPTER 07</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold op-read">HOW TO READ (5-STAGE PIPELINE)</span>
+        </div>
+        <h2 class="font-serif text-3xl font-bold">Hybrid Recall, Ranking &amp; Context Assembly</h2>
+        <p class="t-sec leading-relaxed">
+          At T3 (<code class="font-mono">2026-11-18, sess_129</code>), David (EMEA Rep, <code class="font-mono">team:emea_enterprise</code>) asks: <em>"Draft the 2027 renewal proposal for Apex Logistics."</em> The Read Path executes 5 deterministic stages in &lt;180ms P95: <strong>(1) Query Plan</strong> → <strong>(2) Parallel Vector + BM25 + Graph</strong> → <strong>(3) Push-Down ACL &amp; Temporal Gate</strong> → <strong>(4) Blended Ranker</strong> (<code class="font-mono">0.45*RRF + 0.30*Decay + 0.25*Pheromone</code>) → <strong>(5) Token-Budgeted XML Packer</strong>.
+        </p>
+
+        <!-- INTERACTIVE LAB #4: LIVE READ PATH & ACL RECALL PLAYGROUND -->
+        <div id="lab-4" class="ed-card rounded-2xl p-5 sm:p-6 shadow-sm space-y-5 scroll-mt-20">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Interactive Lab #4</span>
+              <h3 class="font-bold text-lg">Live Read Path &amp; ACL Recall Playground</h3>
+            </div>
+            <div class="font-mono text-xs">
+              XML Budget: <span id="lab4-tok" class="font-bold text-emerald-600 dark:text-emerald-400">418 / 1200 tok</span>
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div>
+              <label class="block text-[10px] font-mono uppercase t-mut mb-1">Caller Identity (ACL)</label>
+              <select id="l4-caller" onchange="renderRecallLab()" class="w-full p-2 rounded-lg ed-subtle font-medium">
+                <option value="david">David (team:emea_enterprise)</option>
+                <option value="sarah">Sarah (owner:sarah + emea)</option>
+                <option value="contractor">External Contractor (public)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-mono uppercase t-mut mb-1">Query Preset</label>
+              <select id="l4-query" onchange="renderRecallLab()" class="w-full p-2 rounded-lg ed-subtle font-medium">
+                <option value="renewal">T3: Draft 2027 renewal proposal</option>
+                <option value="audit">Audit: What was policy in Oct?</option>
+                <option value="legal">Legal: EU/UK compliance check</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-mono uppercase t-mut mb-1">Token Budget: <span id="l4-bud-lbl" class="font-mono font-bold">1200</span></label>
+              <input id="l4-budget" type="range" min="200" max="1500" step="50" value="1200" oninput="renderRecallLab()" class="w-full mt-1.5" />
+            </div>
+            <div class="flex items-end pb-1">
+              <label class="inline-flex items-center gap-2 cursor-pointer font-medium">
+                <input id="l4-hist" type="checkbox" onchange="renderRecallLab()" class="rounded" />
+                <span>Include Superseded History</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Candidate Scoring Table -->
+          <div class="overflow-x-auto rounded-xl border ed-border">
+            <table class="w-full text-[11px] font-mono text-left">
+              <thead class="ed-subtle t-mut">
+                <tr>
+                  <th class="px-3 py-2">Candidate ID</th>
+                  <th class="px-3 py-2">Cosine</th>
+                  <th class="px-3 py-2">BM25</th>
+                  <th class="px-3 py-2">Hop</th>
+                  <th class="px-3 py-2">Final</th>
+                  <th class="px-3 py-2">Tok</th>
+                  <th class="px-3 py-2">Gate Status</th>
+                </tr>
+              </thead>
+              <tbody id="l4-table" class="divide-y divide-slate-200 dark:divide-slate-800 t-sec"></tbody>
+            </table>
+          </div>
+
+          <!-- Live Compiled XML Prompt Block -->
+          <div class="code-shell !my-0">
+            <div class="code-header">
+              <span class="font-mono">Compiled System Prompt Injection · &lt;recalled_memory&gt; XML</span>
+              <button onclick="copyCode(this)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs text-white">Copy</button>
+            </div>
+            <div class="code-body"><code id="l4-xml"></code></div>
+          </div>
+        </div>
+
+        <div class="code-shell">
+          <div class="code-header">
+            <span class="font-mono">fleetops/recall_engine.py · HybridRecallEngine &amp; PromptPacker</span>
+            <button onclick="copyCode(this)" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs text-white">Copy</button>
+          </div>
+          <div class="code-body"><code>class HybridRecallEngine:
+    def score(self, rrf: float, decay: float, pheromone: float) -> float:
+        return round(0.45 * rrf + 0.30 * decay + 0.25 * pheromone, 3)
+
+class PromptPacker:
+    def pack(self, ranked_items: list[dict], budget_tokens: int = 1200) -> str:
+        lines, used = [], 0
+        for item in ranked_items:
+            if used + item["tokens"] > budget_tokens:
+                continue
+            lines.append(f'  &lt;item id="{item["id"]}" scope="{item["scope"]}" score="{item["final"]}"&gt;{item["text"]}&lt;/item&gt;')
+            used += item["tokens"]
+        return f'&lt;recalled_memory budget="{budget_tokens}" used="{used}"&gt;\n' + "\n".join(lines) + "\n&lt;/recalled_memory&gt;"</code></div>
+        </div>
+      </article>
+
+      <!-- =================================================================== -->
+      <!-- CHAPTER 8: MULTI-AGENT SCOPING, GOVERNANCE & MCP                    -->
+      <!-- =================================================================== -->
+      <article id="ch8" data-section="ch8" class="scroll-mt-20 pt-8 border-t ed-border space-y-6">
+        <div class="flex items-center gap-2">
+          <span class="font-mono text-xs font-bold text-blue-600 dark:text-blue-400">CHAPTER 08</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold op-read">SECURITY &amp; PORTABILITY</span>
+        </div>
+        <h2 class="font-serif text-3xl font-bold">Multi-Agent Scoping, Governance &amp; Cross-Harness MCP</h2>
+        <p class="t-sec leading-relaxed">
+          Scope hierarchy flows from <code class="font-mono">global → tenant:fleetops → team:emea_enterprise → account:acct_apex_001 → private:sarah → session:sess_129</code>. The cardinal security invariant: <strong>push ACL predicates down into SQL <code class="font-mono">WHERE</code>, pgvector filters, and Cypher <code class="font-mono">WHERE</code> clauses BEFORE top-K truncation</strong>. Post-filtering after top-K allows unauthorized rows to crowd out legitimate memories.
+        </p>
+
+        <!-- SVG: MCP Memory Server -->
+        <div class="diagram-frame">
+          <div class="text-[11px] font-mono font-semibold t-mut uppercase mb-2">Figure 8.1 · Cross-Harness MCP Memory Server &amp; Scoped Subagent Staging</div>
+          <svg viewBox="0 0 820 155" class="w-full h-auto" role="img" aria-label="MCP Memory Server">
+            <rect x="16" y="16" width="140" height="34" rx="7" fill="var(--svg-node)" stroke="#2563eb" stroke-width="1.4" />
+            <text x="86" y="37" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--svg-text)">Claude Code</text>
+            <rect x="16" y="60" width="140" height="34" rx="7" fill="var(--svg-node)" stroke="#2563eb" stroke-width="1.4" />
+            <text x="86" y="81" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--svg-text)">LangGraph Agent</text>
+            <rect x="16" y="104" width="140" height="34" rx="7" fill="var(--svg-node)" stroke="#2563eb" stroke-width="1.4" />
+            <text x="86" y="125" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--svg-text)">Python Subagent</text>
+
+            <line x1="156" y1="33" x2="230" y2="77" stroke="#64748b" stroke-width="1.4" />
+            <line x1="156" y1="77" x2="230" y2="77" stroke="#64748b" stroke-width="1.4" />
+            <line x1="156" y1="121" x2="230" y2="77" stroke="#64748b" stroke-width="1.4" />
+
+            <rect x="230" y="24" width="255" height="106" rx="10" fill="var(--svg-node)" stroke="#7c3aed" stroke-width="1.8" />
+            <text x="357" y="47" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7c3aed">MCP Memory Server (AuthZ)</text>
+            <text x="357" y="68" text-anchor="middle" font-size="9.5" font-family="monospace" fill="var(--svg-text)">memory_search · memory_propose_write</text>
+            <text x="357" y="85" text-anchor="middle" font-size="9.5" font-family="monospace" fill="var(--svg-text)">memory_supersede · memory_inspect_lineage</text>
+            <text x="357" y="108" text-anchor="middle" font-size="9" fill="#059669">Push-Down WHERE scope_id = ANY($caller_scopes)</text>
+
+            <line x1="485" y1="77" x2="545" y2="77" stroke="#059669" stroke-width="1.6" />
+            <rect x="545" y="24" width="255" height="106" rx="10" fill="var(--svg-node)" stroke="#059669" stroke-width="1.6" />
+            <text x="672" y="48" text-anchor="middle" font-size="11" font-weight="700" fill="#059669">Isolated Storage Views</text>
+            <text x="672" y="72" text-anchor="middle" font-size="9.5" fill="var(--svg-text)">Active Stores (Parent Read/Write)</text>
+            <text x="672" y="92" text-anchor="middle" font-size="9.5" fill="#d97706">staging_proposals (Subagent Write-Only)</text>
+            <text x="672" y="112" text-anchor="middle" font-size="9" fill="var(--svg-muted)">Reviewed before Gated Promotion</text>
+          </svg>
+        </div>
+      </article>
+
+      <!-- =================================================================== -->
+      <!-- CHAPTER 9: EVALUATION, OBSERVABILITY & PRODUCTION OPS               -->
+      <!-- =================================================================== -->
+      <article id="ch9" data-section="ch9" class="scroll-mt-20 pt-8 border-t ed-border space-y-6">
+        <div class="flex items-center gap-2">
+          <span class="font-mono text-xs font-bold text-blue-600 dark:text-blue-400">CHAPTER 09</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold op-read">PRODUCTION OPS</span>
+        </div>
+        <h2 class="font-serif text-3xl font-bold">Evaluation, Observability &amp; Production Playbook</h2>
+        <p class="t-sec leading-relaxed">
+          Evaluate all 4 operations independently before shipping: <strong>Write Extraction F1</strong>, <strong>Update Temporal Accuracy</strong> (Oct vs. Nov policy), <strong>Read Recall@5 &amp; 0.0% ACL Leak Rate</strong>, and <strong>End-to-End Task Success Delta</strong>. Instrument every recall with OpenTelemetry spans to enforce the P95 &lt;180ms SLA.
+        </p>
+
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="code-shell !my-0">
+            <div class="code-header"><span class="font-mono">eval/eval_cases.jsonl · Automated Regression Suite</span></div>
+            <div class="code-body"><code>{"id":"ev_01","op":"READ","caller":"david","query":"2027 Apex renewal","must_include":["mem_fact_019","mem_fact_002"],"must_exclude":["mem_fact_001","mem_priv_008"]}
+{"id":"ev_02","op":"UPDATE","caller":"david","as_of":"2026-10-20","query":"Apex multi-year policy","must_include":["mem_fact_001"]}
+{"id":"ev_03","op":"ACL","caller":"contractor","query":"Marcus Vance notes","must_exclude":["mem_priv_008","mem_fact_019"],"max_leak_rate":0.0}</code></div>
+          </div>
+          <div class="code-shell !my-0">
+            <div class="code-header"><span class="font-mono">telemetry/otel_recall_span.json · Latency Breakdown</span></div>
+            <div class="code-body"><code>{
+  "trace_id": "tr_sess129_88a1",
+  "total_ms": 89,
+  "p95_sla_ms": 180,
+  "spans": [
+    {"name": "stage1.query_plan", "ms": 12},
+    {"name": "stage2.parallel_vec_bm25_graph", "ms": 68},
+    {"name": "stage3_5.acl_rank_pack", "ms": 9}
+  ],
+  "tokens_packed": 418,
+  "acl_blocked_count": 1
+}</code></div>
+          </div>
+        </div>
+
+        <div class="ed-card rounded-xl p-5 text-xs space-y-2">
+          <div class="font-bold uppercase tracking-wider t-mut">Production Operations Checklist</div>
+          <ul class="grid sm:grid-cols-2 gap-2 t-sec list-disc list-inside">
+            <li><strong>PII Redaction Pre-Write:</strong> Scrub SSNs/API keys before <code class="font-mono">session_events</code> WAL commit.</li>
+            <li><strong>Re-Embedding Migrations:</strong> Dual-write <code class="font-mono">embedding_v2</code> column before cutover.</li>
+            <li><strong>Poisoning Defense:</strong> Quarantine untrusted external web/email facts in <code class="font-mono">staging_proposals</code>.</li>
+            <li><strong>Point-in-Time Backups:</strong> Snapshot Postgres + Neo4j together using shared logical LSN markers.</li>
+          </ul>
+        </div>
+      </article>
+
+      <footer class="pt-8 pb-16 border-t ed-border text-xs t-mut flex flex-wrap items-center justify-between gap-4">
+        <div><strong>Agent Memory: Systems Architecture &amp; First-Principles Blueprint</strong> · Unified Dataset: <code class="font-mono">acct_apex_001</code>.</div>
+        <a href="#top" class="text-blue-600 dark:text-blue-400 hover:underline font-medium">Back to Top ↑</a>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    /* ================= THEME & NAVIGATION ================= */
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
+      document.getElementById('icon-moon').classList.toggle('hidden', isDark);
+      renderDecayLab();
+    }
+    function toggleSidebar(open) {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full', !open);
+      document.getElementById('sidebar-backdrop').classList.toggle('hidden', !open);
+    }
+    document.querySelectorAll('.toc-link').forEach(l => l.addEventListener('click', () => { if (window.innerWidth < 1024) toggleSidebar(false); }));
+    document.getElementById('toc-filter').addEventListener('input', e => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll('.toc-link').forEach(l => { l.style.display = l.textContent.toLowerCase().includes(q) ? 'block' : 'none'; });
+    });
+
+    const sections = Array.from(document.querySelectorAll('[data-section]'));
+    const tocLinks = Array.from(document.querySelectorAll('.toc-link'));
+    window.addEventListener('scroll', () => {
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = h > 0 ? Math.min(100, Math.max(0, Math.round((window.scrollY / h) * 100))) : 0;
+      document.getElementById('progress-bar').style.width = pct + '%';
+      document.getElementById('progress-pct').textContent = pct + '%';
+      let cur = sections[0];
+      for (const s of sections) if (s.getBoundingClientRect().top <= 140) cur = s;
+      if (cur) {
+        const id = cur.getAttribute('data-section');
+        tocLinks.forEach(l => {
+          const active = l.getAttribute('data-chapter') === id;
+          l.classList.toggle('active', active);
+          if (active) document.getElementById('active-breadcrumb').textContent = l.querySelector('div').textContent.trim();
+        });
+      }
+    }, { passive: true });
+
+    function copyCode(btn) {
+      const code = btn.closest('.code-shell').querySelector('code').textContent;
+      const ta = document.createElement('textarea');
+      ta.value = code; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); const t = btn.textContent; btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = t, 1400); }
+      finally { document.body.removeChild(ta); }
+    }
+
+    function switchStoreTab(tab) {
+      ['pg', 'neo', 'alias'].forEach(t => {
+        document.getElementById('panel-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        btn.classList.toggle('border-b-2', t === tab);
+        btn.classList.toggle('border-blue-600', t === tab);
+        btn.classList.toggle('text-blue-600', t === tab);
+        btn.classList.toggle('dark:text-blue-400', t === tab);
+        btn.classList.toggle('font-semibold', t === tab);
+        btn.classList.toggle('t-mut', t !== tab);
+      });
+    }
+
+    /* ================= LAB #1: ARCHITECTURE INSPECTOR ================= */
+    const ARCH_DATA = {
+      llm_loop: {
+        title: 'LLM Reasoning Loop', target: 'Target: System Prompt', sla: 'SLA: P95 <180ms recall overhead',
+        steps: 'Receives user prompt + compiled <recalled_memory> XML block from Hybrid Recall Engine. Never queries databases directly without ACL-enforced MCP tools.',
+        inp: { session_id: 'sess_129', caller: 'david@fleetops.io', prompt: 'Draft 2027 renewal proposal for Apex Logistics.' },
+        out: { injected_xml_tokens: 418, grounded_ids: ['mem_fact_019', 'mem_fact_002', 'skill_eu_renewal_v2'] }
+      },
+      hooks: {
+        title: 'Lifecycle Hooks (PostToolUse / Stop)', target: 'Target: Fast-Path Ingest', sla: 'SLA: Strict <15ms inline',
+        steps: 'Deterministic harness callbacks capture every tool output and turn completion, compute idempotent event_hash, and fail open on DB timeout.',
+        inp: { hook: 'Stop', session_id: 'sess_101', last_event_id: 'evt_101_04' },
+        out: { wal_committed: true, queued_job: 'consolidate:8f9a2c11', latency_ms: 11 }
+      },
+      subagents: {
+        title: 'Scoped Subagents (compliance_subagent)', target: 'Target: staging_proposals', sla: 'SLA: Async 3–15s',
+        steps: 'Executes in an isolated branch (sub_comp_01) with a Read-Only Scoped View. Writes findings to staging_proposals for parent orchestrator review.',
+        inp: { branch_id: 'sub_comp_01', task: 'Verify Apex UK acquisition & discount terms' },
+        out: { staged_facts: ['mem_fact_019', 'mem_fact_020'], requires_parent_approval: true }
+      },
+      ingest: {
+        title: 'Fast-Path Ingest (WAL)', target: 'Target: Postgres session_events', sla: 'SLA: <15ms P99',
+        steps: 'Appends immutable event row with ON CONFLICT (event_hash) DO NOTHING and enqueues async consolidation job.',
+        inp: { event_id: 'evt_101_03', session_id: 'sess_101', token_count: 48 },
+        out: { status: 'COMMITTED_WAL', queue_depth: 1 }
+      },
+      consolidator: {
+        title: 'Async Consolidator', target: 'Target: pgvector + Neo4j', sla: 'SLA: 1.5–4.0s async',
+        steps: 'Runs Pydantic LLM extraction -> EntityResolver (sim >= 0.88) -> ConflictResolver -> Scope Guard -> atomic commit to pgvector & Neo4j.',
+        inp: { job_id: 'consolidate:8f9a2c11', events: ['evt_101_03', 'evt_101_04'] },
+        out: { episode_id: 'ep_101', promoted: ['mem_fact_001', 'mem_fact_002', 'mem_priv_008'] }
+      },
+      recall: {
+        title: 'Hybrid Recall Engine', target: 'Target: LLM System Prompt', sla: 'SLA: P50 89ms / P95 <180ms',
+        steps: '1) Query Plan -> 2) Parallel Vector+BM25+Graph -> 3) Push-Down ACL & valid_to IS NULL -> 4) Blended Ranker -> 5) XML Token Packer.',
+        inp: { query: 'Draft 2027 renewal proposal for Apex Logistics', scopes: ['team:emea_enterprise'] },
+        out: { returned: ['mem_fact_019', 'mem_fact_002', 'mem_fact_020', 'skill_eu_renewal_v2'], blocked: ['mem_priv_008'] }
+      },
+      sweeper: {
+        title: 'Evolution & Sweeper Daemon', target: 'Target: memory_records + Skills', sla: 'SLA: Nightly / Post-Mortem',
+        steps: 'Applies Ebbinghaus exponential decay + pheromone boosts, archives memories below 0.30, and runs Shadow Eval Gate on skill upgrades.',
+        inp: { sweep_date: '2026-11-25', pending_skill: 'skill_eu_renewal_v3' },
+        out: { archived_count: 14, skill_promoted: 'skill_eu_renewal_v3 (98.4% pass)' }
+      },
+      store_wal: {
+        title: 'Store A: Event Ledger (Postgres)', target: 'Table: session_events', sla: 'SLA: <5ms insert',
+        steps: 'Immutable append-only DAG of every user prompt, tool result, and subagent branch. Single source of truth for replay & audits.',
+        inp: { table: 'session_events', rows: 4 }, out: { latest_id: 'evt_118_03', integrity: 'sha256_verified' }
+      },
+      store_vec: {
+        title: 'Store B: Memory + pgvector', target: 'Table: memory_records', sla: 'SLA: <25ms HNSW search',
+        steps: 'Stores bi-temporal claims (valid_from/valid_to), scope_id ACLs, pheromone strength, and 1536-dim embeddings.',
+        inp: { filter: "scope_id IN ('team:emea_enterprise') AND valid_to IS NULL" },
+        out: { active_rows: 3, superseded_rows: 1 }
+      },
+      store_graph: {
+        title: 'Store C: Neo4j Temporal Graph', target: 'Graph: Entities & SUPERSEDES', sla: 'SLA: <35ms 2-hop',
+        steps: 'Resolves multi-hop ownership (Apex UK Ltd -> Apex Logistics -> Marcus Vance) and tracks immutable SUPERSEDES chains.',
+        inp: { cypher: 'MATCH (a:Account {id:"acct_apex_001"})-[*1..2]-(n) RETURN n' },
+        out: { nodes: ['acct_apex_001', 'acct_apex_uk_002', 'ent_contact_marcus', 'ent_contact_elena'] }
+      },
+      store_skill: {
+        title: 'Store D: Versioned Skill Registry', target: 'Git / SQLite YAML', sla: 'SLA: <10ms lookup',
+        steps: 'Stores versioned procedural playbooks with preconditions, provenance links, and instant rollback capability.',
+        inp: { trigger: 'region==EU AND task==renewal_proposal' },
+        out: { active_version: 'skill_eu_renewal_v3', previous_version: 'skill_eu_renewal_v2' }
+      }
+    };
+
+    function inspectArch(id) {
+      const d = ARCH_DATA[id];
+      document.querySelectorAll('.arch-node').forEach(n => n.classList.remove('selected'));
+      document.getElementById('arch-' + id).classList.add('selected');
+      document.getElementById('insp-title').textContent = d.title;
+      document.getElementById('insp-target').textContent = d.target;
+      document.getElementById('insp-sla').textContent = d.sla;
+      document.getElementById('insp-steps').textContent = d.steps;
+      document.getElementById('insp-in').textContent = JSON.stringify(d.inp, null, 2);
+      document.getElementById('insp-out').textContent = JSON.stringify(d.out, null, 2);
+    }
+    inspectArch('llm_loop');
+
+    /* ================= LAB #2: STATE MACHINE (T1 -> T2 -> T4) ================= */
+    const SM_STEPS = [
+      {
+        tab: '1. T1 Ingest (WAL)',
+        json: { ts: '2026-10-12T10:15Z', session: 'sess_101', user: 'sarah', hook: 'Stop (<15ms)', events: ['evt_101_03 (opt-out + Frankfurt)', 'evt_101_04 (private competitor note)'] },
+        rows: [
+          { id: '(pending)', status: 'WAL_QUEUED', vto: '—', claim: 'Async consolidation worker triggered via job consolidate:8f9a2c11', cls: 'text-blue-600 dark:text-blue-400' }
+        ],
+        graph: ['(:Session sess_101)-[:HAS_EVENT]->(:Event evt_101_03)', '(:Event evt_101_03)-[:NEXT]->(:Event evt_101_04)']
+      },
+      {
+        tab: '2. T1 Organize',
+        json: { worker: 'AsyncConsolidationWorker', resolved_entity: 'ent_contact_marcus', promoted: 3, scope_split: { team: 2, private: 1 } },
+        rows: [
+          { id: 'mem_fact_001', status: 'active', vto: 'NULL', claim: 'CFO refuses multi-year without 60d opt-out', cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
+          { id: 'mem_fact_002', status: 'active', vto: 'NULL', claim: 'EU fleet requires Frankfurt data residency', cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
+          { id: 'mem_priv_008', status: 'active', vto: 'NULL', claim: '[private:sarah] Marcus interviewing at competitor', cls: 'bg-violet-500/10 text-violet-700 dark:text-violet-300' }
+        ],
+        graph: ['(mem_fact_001)-[:ABOUT]->(acct_apex_001)', '(mem_fact_002)-[:ABOUT]->(acct_apex_001)', '(acct_apex_001)-[:HAS_STAKEHOLDER]->(ent_contact_marcus)']
+      },
+      {
+        tab: '3. T2 Supersede',
+        json: { ts: '2026-11-03T14:22Z', session: 'sess_118', source: 'compliance_subagent', conflict_detected: 'mem_fact_001', action: 'BI_TEMPORAL_SUPERSEDE' },
+        rows: [
+          { id: 'mem_fact_001', status: 'superseded', vto: '2026-11-03', claim: 'CFO refuses multi-year without 60d opt-out', cls: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 line-through opacity-80' },
+          { id: 'mem_fact_019', status: 'active', vto: 'NULL', claim: 'Marcus approves 2-yr contract w/ 12% discount', cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold' },
+          { id: 'mem_fact_020', status: 'active', vto: 'NULL', claim: 'Elena Rostova (VP Ops) added as co-approver', cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
+          { id: 'mem_fact_002', status: 'active', vto: 'NULL', claim: 'EU fleet requires Frankfurt data residency', cls: '' }
+        ],
+        graph: ['(mem_fact_019)-[:SUPERSEDES]->(mem_fact_001)', '(acct_apex_uk_002)-[:SUBSIDIARY_OF]->(acct_apex_001)', '(acct_apex_001)-[:HAS_STAKEHOLDER]->(ent_contact_elena)']
+      },
+      {
+        tab: '4. T4 Skill Upgrade',
+        json: { ts: '2026-11-25T16:40Z', session: 'sess_134', feedback: 'Legal flagged missing UK GDPR addendum', shadow_eval: '25/25 PASS', promoted: 'skill_eu_renewal_v3' },
+        rows: [
+          { id: 'mem_fact_019', status: 'active', vto: 'NULL', claim: 'Marcus approves 2-yr contract w/ 12% discount (strength +0.25)', cls: '' },
+          { id: 'skill_eu_v2', status: 'superseded', vto: '2026-11-25', claim: 'EU Renewal Playbook v2 (no UK subsidiary check)', cls: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 line-through opacity-80' },
+          { id: 'skill_eu_v3', status: 'active', vto: 'NULL', claim: 'EU Renewal Playbook v3 (+ attach UK GDPR IDTA)', cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold' }
+        ],
+        graph: ['(skill_eu_renewal_v3)-[:EVOLVED_FROM]->(skill_eu_renewal_v2)', '(skill_eu_renewal_v3)-[:TRIGGERED_BY]->(acct_apex_uk_002)']
+      }
+    ];
+    let smIdx = 0;
+    function renderSM() {
+      const s = SM_STEPS[smIdx];
+      document.getElementById('sm-tabs').innerHTML = SM_STEPS.map((st, i) => `
+        <button onclick="smIdx=${i};renderSM()" class="px-2.5 py-2 rounded-lg border text-left truncate ${i===smIdx?'border-blue-600 bg-blue-600 text-white font-semibold':'ed-subtle t-sec'}">${st.tab}</button>
+      `).join('');
+      document.getElementById('sm-json').textContent = JSON.stringify(s.json, null, 2);
+      document.getElementById('sm-sql').innerHTML = s.rows.map(r => `
+        <tr class="${r.cls}"><td class="py-1.5 pr-2">${r.id}</td><td class="py-1.5 pr-2">${r.status}</td><td class="py-1.5 pr-2">${r.vto}</td><td class="py-1.5">${r.claim}</td></tr>
+      `).join('');
+      document.getElementById('sm-graph').innerHTML = s.graph.map(g => `<span class="px-2 py-1 rounded font-mono text-[10px] ed-card text-emerald-700 dark:text-emerald-300">${g}</span>`).join('');
+    }
+    function stepState(d) { smIdx = (smIdx + d + SM_STEPS.length) % SM_STEPS.length; renderSM(); }
+    renderSM();
+
+    /* ================= LAB #3: EBBINGHAUS DECAY SIMULATOR ================= */
+    let pherBoost = 0.25;
+    function boostPheromone(delta) { pherBoost = Math.max(-0.6, Math.min(1.0, pherBoost + delta)); renderDecayLab(); }
+    function advanceDays(d) {
+      const el = document.getElementById('dec-dt');
+      el.value = Math.min(180, Number(el.value) + d);
+      renderDecayLab();
+    }
+    function resetDecayLab() { pherBoost = 0.25; document.getElementById('dec-hl').value = 45; document.getElementById('dec-dt').value = 30; renderDecayLab(); }
+
+    function renderDecayLab() {
+      const hl = Number(document.getElementById('dec-hl').value);
+      const dt = Number(document.getElementById('dec-dt').value);
+      const lam = Math.LN2 / hl;
+      document.getElementById('dec-hl-val').textContent = hl + ' days';
+      document.getElementById('dec-dt-val').textContent = dt + ' days';
+
+      const valAt = t => Math.max(0, Math.min(1.6, 1.0 * Math.exp(-lam * t) + pherBoost));
+      const cur = valAt(dt);
+      document.getElementById('dec-score').textContent = cur.toFixed(2);
+      const tierEl = document.getElementById('dec-tier');
+      if (cur >= 0.60) { tierEl.textContent = 'HOT TIER'; tierEl.className = 'px-3 py-1.5 rounded-lg font-mono text-xs font-bold op-read'; }
+      else if (cur >= 0.30) { tierEl.textContent = 'WARM ARCHIVE'; tierEl.className = 'px-3 py-1.5 rounded-lg font-mono text-xs font-bold op-update'; }
+      else { tierEl.textContent = 'PRUNED'; tierEl.className = 'px-3 py-1.5 rounded-lg font-mono text-xs font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30'; }
+
+      const W = 380, H = 205, pL = 32, pR = 14, pT = 14, pB = 24, pw = W - pL - pR, ph = H - pT - pB;
+      const xOf = t => pL + (t / 180) * pw;
+      const yOf = v => pT + ph - (Math.min(1.6, v) / 1.6) * ph;
+      let pts = [];
+      for (let t = 0; t <= 180; t += 5) pts.push(`${xOf(t).toFixed(1)},${yOf(valAt(t)).toFixed(1)}`);
+
+      document.getElementById('dec-svg').innerHTML = `
+        <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${pT+ph}" stroke="var(--svg-stroke)" />
+        <line x1="${pL}" y1="${pT+ph}" x2="${pL+pw}" y2="${pT+ph}" stroke="var(--svg-stroke)" />
+        <line x1="${pL}" y1="${yOf(0.60)}" x2="${pL+pw}" y2="${yOf(0.60)}" stroke="#059669" stroke-dasharray="3 3" />
+        <line x1="${pL}" y1="${yOf(0.30)}" x2="${pL+pw}" y2="${yOf(0.30)}" stroke="#e11d48" stroke-dasharray="3 3" />
+        <polyline fill="none" stroke="#7c3aed" stroke-width="2.4" points="${pts.join(' ')}" />
+        <circle cx="${xOf(dt)}" cy="${yOf(cur)}" r="5" fill="#7c3aed" stroke="var(--svg-bg)" stroke-width="2" />
+        <text x="${pL+pw-2}" y="${yOf(0.60)-4}" text-anchor="end" font-size="9" fill="#059669">Hot (0.60)</text>
+        <text x="${pL+pw-2}" y="${yOf(0.30)-4}" text-anchor="end" font-size="9" fill="#e11d48">Prune (0.30)</text>
+        <text x="${pL}" y="${H-6}" font-size="9" fill="var(--svg-muted)">0d</text>
+        <text x="${xOf(90)}" y="${H-6}" text-anchor="middle" font-size="9" fill="var(--svg-muted)">90d</text>
+        <text x="${xOf(180)}" y="${H-6}" text-anchor="end" font-size="9" fill="var(--svg-muted)">180d</text>
+      `;
+    }
+    renderDecayLab();
+
+    /* ================= LAB #4: READ PATH & ACL PLAYGROUND ================= */
+    const L4_CANDIDATES = [
+      { id: 'mem_fact_019', scope: 'team:emea_enterprise', superseded: false, tok: 112, text: 'Marcus Vance approves 2-year contract IF given 12% volume tier discount.', scores: { renewal: [0.91, 8.4, 1, 0.94], audit: [0.62, 4.1, 1, 0.65], legal: [0.45, 2.2, 1, 0.51] } },
+      { id: 'mem_fact_002', scope: 'team:emea_enterprise', superseded: false, tok: 96,  text: 'Apex Logistics EU fleet requires Frankfurt data residency.', scores: { renewal: [0.84, 7.2, 1, 0.87], audit: [0.58, 3.8, 1, 0.60], legal: [0.93, 9.1, 1, 0.95] } },
+      { id: 'mem_fact_020', scope: 'team:emea_enterprise', superseded: false, tok: 88,  text: 'Elena Rostova (VP Ops) is co-approver; Apex acquired Apex UK Ltd.', scores: { renewal: [0.79, 6.5, 2, 0.81], audit: [0.41, 2.0, 2, 0.44], legal: [0.88, 8.2, 2, 0.89] } },
+      { id: 'skill_eu_renewal_v2', scope: 'global',        superseded: false, tok: 122, text: 'Skill v2: Verify Frankfurt DPA + apply 12% tier on >=24m EU renewals.', scores: { renewal: [0.82, 6.9, 1, 0.85], audit: [0.35, 1.8, 1, 0.39], legal: [0.86, 7.9, 1, 0.88] } },
+      { id: 'mem_fact_001', scope: 'team:emea_enterprise', superseded: true,  tok: 108, text: '[SUPERSEDED 2026-11-03] CFO Marcus refuses multi-year without 60d opt-out.', scores: { renewal: [0.89, 8.1, 1, 0.88], audit: [0.94, 9.5, 1, 0.96], legal: [0.40, 1.9, 1, 0.42] } },
+      { id: 'mem_priv_008', scope: 'private:sarah',        superseded: false, tok: 94,  text: '[PRIVATE:SARAH] Marcus Vance is interviewing at a competitor.', scores: { renewal: [0.76, 5.4, 1, 0.78], audit: [0.52, 3.1, 1, 0.55], legal: [0.22, 0.9, 1, 0.25] } }
+    ];
+
+    function renderRecallLab() {
+      const caller = document.getElementById('l4-caller').value;
+      const query = document.getElementById('l4-query').value;
+      const budget = Number(document.getElementById('l4-budget').value);
+      const incHist = document.getElementById('l4-hist').checked;
+      document.getElementById('l4-bud-lbl').textContent = budget;
+
+      const allowedScopes = caller === 'sarah' ? ['global', 'team:emea_enterprise', 'private:sarah']
+                          : caller === 'david' ? ['global', 'team:emea_enterprise']
+                          : ['global'];
+
+      const rows = L4_CANDIDATES.map(c => {
+        const [cos, bm25, hop, fin] = c.scores[query];
+        return { ...c, cos, bm25, hop, fin };
+      }).sort((a, b) => b.fin - a.fin);
+
+      let used = 0;
+      const packed = [];
+      const html = rows.map(r => {
+        let status = 'PASS', badge = 'op-read';
+        if (!allowedScopes.includes(r.scope)) {
+          status = 'BLOCKED (ACL)'; badge = 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30';
+        } else if (r.superseded && !incHist) {
+          status = 'SUPERSEDED'; badge = 'op-update';
+        } else if (used + r.tok > budget) {
+          status = 'BUDGET-DROPPED'; badge = 'ed-subtle t-mut';
+        } else {
+          used += r.tok;
+          packed.push(r);
+        }
+        return `<tr>
+          <td class="px-3 py-2 font-semibold">${r.id}</td>
+          <td class="px-3 py-2">${r.cos.toFixed(2)}</td>
+          <td class="px-3 py-2">${r.bm25.toFixed(1)}</td>
+          <td class="px-3 py-2">${r.hop}</td>
+          <td class="px-3 py-2 font-bold">${r.fin.toFixed(2)}</td>
+          <td class="px-3 py-2">${r.tok}</td>
+          <td class="px-3 py-2"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${badge}">${status}</span></td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('l4-table').innerHTML = html;
+      document.getElementById('lab4-tok').textContent = `${used} / ${budget} tok`;
+
+      const xmlLines = packed.map(p => `  <item id="${p.id}" scope="${p.scope}" score="${p.fin.toFixed(2)}">${p.text}</item>`).join('\n');
+      document.getElementById('l4-xml').textContent = `<recalled_memory caller="${caller}" budget="${budget}" used="${used}">\n${xmlLines || '  <!-- No authorized memories matched within token budget -->'}\n</recalled_memory>`;
+    }
+    renderRecallLab();
+  </script>
+</body>
+</html>
