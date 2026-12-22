@@ -5,6 +5,7 @@ vibe coding 期间生成的 HTML 电子书，发布在 GitHub Pages：
 
 | 书名 | 语言 | 大小 |
 |---|---|---|
+| [Agent Memory — A Practical Field Guide](books/astra_agent_memory.html) | English | 737 KB |
 | [Agent Memory, From First Principles — The RenewalOps Field Guide](books/kimi_agent_memory.html) | English | 1.3 MB |
 | [AI Evals Field Guide — Analyze, Measure, Improve](books/ai-evals-field-guide.html) | English | 83 KB |
 | [Prompt Engineering in Practice — 40-Minute Technical Guide](books/prompt-engineering-in-practice.html) | English | 69 KB |
